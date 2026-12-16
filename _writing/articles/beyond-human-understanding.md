@@ -5,6 +5,10 @@ date: 2026-12-16T09:00:00+01:00
 author: Tedla Brandsema
 title: "Beyond Human Understanding"
 intro: "Every individual mathematical discovery made by AI may be comprehensible to humans. The mathematical frontier itself may nevertheless remain permanently beyond our understanding."
+hero: /static/images/hero/generated/beyond-human-understanding
+hero_alt: "A mathematician draws a grid on a blackboard. The lines rise off the board into intricate three-dimensional curves that stretch down the hall."
+hero_caption: "The mathematical frontier no longer needs to wait for human understanding to catch up."
+hero_ai: true
 ---
 
 <h1>{{ page.title }}</h1>
@@ -116,9 +120,15 @@ I want to be particularly precise about the distinction I am making here.
 
 Whether we are capable of acquiring that understanding at the rate at which artificial intelligence is producing new mathematics is an entirely different question.
 
-Consider a mathematical discovery that requires six months of concentrated effort by a group of specialists to fully comprehend. During those six months, an artificial intelligence with access to that discovery may already have employed it to develop several additional mathematical techniques, each of which subsequently contributes to further discoveries.
+Consider again the development of arithmetic tensor geometry.
 
-By the time the original discovery has been absorbed into human mathematical understanding, the frontier may have advanced several generations beyond it.
+On December 12, the mathematical community was introduced to arithmetic tensor geometry. Two days later, OpenAI published four additional manuscripts in which the theory had already been extended and applied to a different set of problems, among them Beal’s conjecture.
+
+I mentioned earlier that the publication dates tell us very little about the time it took to develop the mathematics. They do, however, tell us something about the time available to the rest of the mathematical community to acquire an understanding of it.
+
+OpenAI [explicitly states](https://github.com/openai/math) that its models have built on their own earlier results. The feedback loop is already there.
+
+What I find particularly significant is that our collective understanding of one generation of mathematical discoveries has ceased to be a prerequisite for the development of the next.
 
 Every individual discovery in that sequence may be entirely comprehensible to humans.
 
