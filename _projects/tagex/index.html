@@ -1,200 +1,50 @@
 ---
 layout: code
 type: overview
-date: 2026-01-17T08:46:02+01:00
-author: Tedla Brandsema
-title: Tagex
-intro: Execute struct-tag driven evaluation and mutation logic in Go with explicit, reusable directives.
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Tagex"
+intro: "Tagex lets Go developers define an operation once and use struct tags to apply it to many fields. You write the code that checks or transforms a value. Tagex finds the fields and calls your code with the right Go type."
+project_nav: "nav-project.html"
+project_id: "tagex"
+project_name: "Tagex"
+nav_label: "Overview"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/tagex"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/tagex"
 software_schema: true
-software_name: Tagex
-software_programming_language: Go
-software_runtime_platform: Go
-software_code_repository: https://github.com/tedla-brandsema/tagex
-software_package_url: https://pkg.go.dev/github.com/tedla-brandsema/tagex
-project_nav: nav-tagex.html
 ---
-
-<h1>{{ page.title }}</h1>
-
-<p>
-  Tagex is a Go library for executing behavior defined by struct tags.
-  It lets you attach <strong>evaluation</strong>, <strong>mutation</strong>,
-  and side effects directly to data structures in a controlled and reusable way.
-</p>
-
-<p>
-  Instead of treating struct tags as passive metadata,
-  Tagex treats them as instructions:
-  tags select <em>what should run</em>,
-  directives define <em>what it does</em>,
-  and the struct defines <em>what success means</em>.
-</p>
-
-<section class="divider">
-  <h2>What Problem Does Tagex Solve?</h2>
-
-  <p>
-    In many Go codebases, structs represent more than just data.
-    They describe inputs, configuration, requests, and operational boundaries.
-  </p>
-
-  <p>
-    The logic associated with those structs is often scattered:
-  </p>
-
-  <ul>
-    <li>Fields are checked in one place</li>
-    <li>Values are modified in another</li>
-    <li>Side effects are triggered manually</li>
-    <li>Control flow is enforced with ad-hoc conditionals</li>
-  </ul>
-
-  <p>
-    Tagex provides a way to bring this logic back to where it belongs:
-    <strong>next to the data it applies to</strong>,
-    without turning structs into active objects or introducing a framework.
-  </p>
-</section>
-
-<section class="divider">
-  <h2>Core Concepts</h2>
-
-  <h3>Tags</h3>
-  <p>
-    A <strong>tag</strong> defines an execution context.
-    It groups related directives and determines when they apply.
-  </p>
-
-  <p>
-    Tags are reusable across structs and intentionally lightweight.
-    They do not define behavior on their own.
-  </p>
-
-  <h3>Directives</h3>
-  <p>
-    A <strong>directive</strong> is a unit of behavior.
-    It may evaluate a field, mutate it, or interpret parameters attached to it.
-  </p>
-
-  <p>
-    Directives are reusable, composable, and explicitly scoped.
-    They define their own semantics, including how their parameters are parsed.
-  </p>
-
-  <h3>Structs</h3>
-  <p>
-    The struct being processed defines intent.
-  </p>
-
-  <p>
-    It selects which tags apply, which directives run,
-    and how the outcome of execution is handled.
-  </p>
-</section>
-
-<section class="divider">
-  <h2>Execution Model</h2>
-
-  <p>
-    Tagex operates as a small, explicit execution engine.
-    Processing always starts by calling <code>ProcessStruct</code>
-    with a pointer to a struct.
-  </p>
-
-  <p>
-    During execution:
-  </p>
-
-  <ul>
-    <li>Struct fields are inspected for matching tags</li>
-    <li>Directives are selected based on tag contents</li>
-    <li>Each directive executes directly against its field</li>
-  </ul>
-
-  <p>
-    There is no intermediate representation, rule tree, or expression graph.
-    Execution happens directly and deterministically.
-  </p>
-
-  <figure class="diagram">
-    <img src="/static/images/tagex-lifecycle.png"
-      alt="Tagex execution model showing struct-owned lifecycle with optional Before, Success, and Failure hooks around ProcessStruct" />
-    <figcaption>
-      Tagex execution model: directives run inside <code>ProcessStruct</code>,
-      with optional struct-owned lifecycle hooks.
-    </figcaption>
-  </figure>
-</section>
-
-<section class="divider">
-  <h2>Optional Lifecycle Hooks</h2>
-
-  <p>
-    A struct may optionally define lifecycle hooks that are invoked
-    before and after directive execution.
-  </p>
-
-  <p>
-    These hooks are <strong>struct-owned</strong> and entirely optional.
-    Tagex does not interpret their meaning or enforce semantics.
-  </p>
-
-  <ul>
-    <li>
-      <strong>Before()</strong> — runs before directive execution begins
-    </li>
-    <li>
-      <strong>Success()</strong> — runs after all directives complete successfully
-    </li>
-    <li>
-      <strong>Failure(err)</strong> — runs if execution fails at any point
-    </li>
-  </ul>
-
-  <p>
-    This allows the same tags and directives to be reused across structs,
-    while each struct defines its own success and failure boundaries.
-  </p>
-</section>
-
-<section class="divider">
-  <h2>Execution, Not Interpretation</h2>
-
-  <p>
-    Tagex does not interpret intent or infer meaning.
-    It executes exactly what is declared.
-  </p>
-
-  <p>
-    Execution is:
-  </p>
-
-  <ul>
-    <li>Explicit</li>
-    <li>Deterministic</li>
-    <li>Locally scoped</li>
-  </ul>
-
-  <p>
-    There is no global state, no hidden lifecycle,
-    and no implicit ordering beyond what is declared.
-    Tagex is a small execution model that makes struct-attached behavior
-    explicit, reusable, and predictable.
-  </p>
-</section>
-
-
-<section class="divider">
-  <h2>Next Steps</h2>
-
-  <p>
-    To see Tagex in action, start with the
-    <a href="getting-started.html">Getting started</a> guide.
-  </p>
-
-  <p>
-    The <a href="guides/">Guides</a> section explores the model in depth,
-    including evaluation, mutation,
-    pre- and post-processing, and directive-owned parsing.
-  </p>
-</section>
+<h1 id="tagex-overview">Tagex overview</h1>
+<p>Tagex lets Go developers define an operation once and use struct tags
+to apply it to many fields. You write the code that checks or transforms
+a value. Tagex finds the fields and calls your code with the right Go type.</p>
+<h2 id="introduction">Introduction</h2>
+<p>A struct definition tells you what a field can hold. It rarely tells you
+what your application needs to do with that value. Those decisions often
+end up scattered across the code that imports, edits and saves the data.
+When a rule changes, it's easy to update one path and miss another.</p>
+<p>With Tagex, you keep the choice of operation beside the field. The
+implementation lives in ordinary Go code that you can test independently
+and reuse across struct types. Fields that share an operation can supply
+different settings without needing separate implementations.</p>
+<p>This separation also helps when the same data needs different treatment
+in different contexts. Your application chooses which operations are
+available for a particular call. You can check values, transform them
+in sequence or choose a different policy for the same struct at runtime.</p>
+<p>You decide when to run Tagex. A single call can reach fields inside nested
+structs and collections. When something fails, the error identifies where
+processing stopped or which fields need attention. You can also arrange
+for work to run only after the whole struct has passed.</p>
+<h2 id="where-to-go-next">Where to go next</h2>
+<ul>
+<li><strong><a href="/projects/tagex/quick-start.html">Quickstart</a></strong>. Run a range check against two
+records and change the accepted range.</li>
+<li><strong><a href="/projects/tagex/architecture.html">Architecture</a></strong>. Follow a field from its tag to your
+Go code and see which changes survive an error.</li>
+<li><strong><a href="/projects/tagex/cookbook.html">Cookbook</a></strong>. Clean imported values, select a policy at
+runtime or collect several errors in one pass.</li>
+<li><strong><a href="/projects/tagex/reference.html">API reference</a></strong>. Choose a processing call and look up
+<a href="/projects/tagex/directives.html">directives</a>, <a href="/projects/tagex/errors.html">errors</a>, <a href="/projects/tagex/hooks.html">lifecycle hooks</a>
+or <a href="/projects/tagex/parameters.html">parameters</a>.</li>
+</ul>
+<p><a href="https://pkg.go.dev/github.com/tedla-brandsema/tagex@v0.5.0">Go package documentation</a> · <a href="https://github.com/tedla-brandsema/tagex/blob/main/CHANGELOG.md">Release history</a></p>

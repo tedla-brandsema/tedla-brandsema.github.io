@@ -31,13 +31,7 @@ The writing is authored analysis, not neutral reference. It uses specific, recur
 
 ## Projects
 
-- [tagex — Getting Started](https://tedla.dev/projects/tagex/getting-started.html)
-- [tagex — Guide 1: Tag-Driven Behavior](https://tedla.dev/projects/tagex/guides/guide-1-tag-driven-behavior.html)
-- [tagex — Guide 2: Capability Selection](https://tedla.dev/projects/tagex/guides/guide-2-capability-selection.html)
-- [tagex — Guide 3: Post-Processing as a Success Boundary](https://tedla.dev/projects/tagex/guides/guide-3-post-processing-as-a-success-boundary.html)
-- [tagex — Guide 4: Validation as a Special Case](https://tedla.dev/projects/tagex/guides/guide-4-validation-as-a-special-case.html)
-- [tagex — Guide 5: Custom Converters and Semantic Parsing](https://tedla.dev/projects/tagex/guides/guide-5-custom-converters-and-semantic-parsing.html)
-- [tagex — Guide 6: Lifecycle Hooks in Practice](https://tedla.dev/projects/tagex/guides/guide-6-lifecycle-hooks-in-practice.html)
+- [Tagex](https://tedla.dev/projects/tagex/index.html)
 - [yoink — Guide 1: Working with Files](https://tedla.dev/projects/yoink/guides/guide-1-working-with-files.html)
 - [yoink — Guide 2: The Address Argument](https://tedla.dev/projects/yoink/guides/guide-2-the-address-argument.html)
 - [yoink — Guide 3: Creating Your Own Command](https://tedla.dev/projects/yoink/guides/guide-3-creating-your-own-command.html)

@@ -1,0 +1,26 @@
+{% assign chapters = site.projects | where: "project_id", page.project_id | sort: "nav_label" %}
+{% assign priority = "Overview|Quickstart|Architecture|Cookbook" | split: "|" %}
+{% assign ordered = "" | split: "" %}
+{% for section in priority %}
+    {% for chapter in chapters %}
+        {% assign label = chapter.nav_label | split: " · " | first %}
+        {% if label == section %}{% assign ordered = ordered | push: chapter %}{% endif %}
+    {% endfor %}
+{% endfor %}
+{% for chapter in chapters %}
+    {% assign label = chapter.nav_label | split: " · " | first %}
+    {% unless priority contains label %}{% assign ordered = ordered | push: chapter %}{% endunless %}
+{% endfor %}
+<nav class="side-nav" aria-label="{{ page.project_name | escape }} documentation">
+    <h2>{{ page.project_name | escape }}</h2>
+    <ul>
+        {% for chapter in ordered %}
+        {% assign label = chapter.nav_label | split: " · " | first %}
+        <li><a href="{{ chapter.url | relative_url }}"{% if page.url == chapter.url %} aria-current="page"{% endif %}>{% if label == "Quickstart" %}Quickstart{% else %}{{ chapter.nav_label | escape }}{% endif %}</a></li>
+        {% endfor %}
+    </ul>
+    <div class="nav-divider project-links">
+        <a class="project-link" href="{{ page.software_code_repository }}">GitHub repository &#8599;</a>
+        <a class="project-link" href="{{ page.software_package_url }}">Go reference &#8599;</a>
+    </div>
+</nav>

@@ -1,0 +1,234 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Tagex · Errors"
+intro: "Find the field that failed, identify the operation that failed and decide whether to correct the input, the tag or the application code."
+project_nav: "nav-project.html"
+project_id: "tagex"
+project_name: "Tagex"
+nav_label: "Errors"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/tagex"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/tagex"
+---
+<h1 id="errors">Errors</h1>
+<p>Find the field that failed, identify the operation that failed and decide
+whether to correct the input, the tag or the application code.</p>
+<h2 id="introduction">Introduction</h2>
+<p>A value can fail its rule, or the rule itself can be impossible to run.
+Those cases call for different fixes. Asking a user to re-enter a number
+will never fix a misspelled directive.</p>
+<p>Use <code>errors.As</code> to find the type of error and <code>errors.Is</code> to check for
+a specific underlying error. A field failure normally has three layers.</p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>What it tells you</th>
+<th>Example from the <a href="/projects/tagex/quick-start.html#3-run-the-check">Quickstart</a></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>*tagex.TagError</code></td>
+<td>Which tag key was selected</td>
+<td><code>check</code></td>
+</tr>
+<tr>
+<td><code>*tagex.ProcessError</code></td>
+<td>Where processing failed</td>
+<td>Field <code>Doors</code>, directive <code>range</code></td>
+</tr>
+<tr>
+<td>Specific cause</td>
+<td>Why the operation failed</td>
+<td><code>*tagex.HandleError</code> wraps the range check's rejection of five</td>
+</tr>
+</tbody>
+</table>
+<h2 id="processerror">ProcessError</h2>
+<p>The following fragment assumes a configured <code>checkTag</code>, a <code>car</code> and
+the standard <code>errors</code> and <code>log</code> packages. It works even when a
+<code>TagError</code> surrounds the processing error.</p>
+<pre><code class="language-go">if err := checkTag.ProcessStruct(&amp;car); err != nil {
+	var pe *tagex.ProcessError
+	if errors.As(err, &amp;pe) {
+		log.Printf(&quot;stage=%s field=%s directive=%s: %v&quot;,
+			pe.Stage, pe.FieldPath, pe.Directive, pe.Cause)
+	}
+}
+</code></pre>
+<p><code>FieldPath</code> can include nested fields, indices or map keys.
+<code>Directive</code> and <code>Param</code> are populated when available. They can be empty,
+especially when processing fails before a field is selected.</p>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>What to inspect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>StageInput</code></td>
+<td>The root pointer and supplied tags</td>
+</tr>
+<tr>
+<td><code>StagePre</code></td>
+<td>The root's <code>Before</code> method</td>
+</tr>
+<tr>
+<td><code>StageParam</code></td>
+<td>Argument syntax, required values and conversion</td>
+</tr>
+<tr>
+<td><code>StageDirective</code></td>
+<td>The directive name, field type, handler and write-back</td>
+</tr>
+<tr>
+<td><code>StageStruct</code></td>
+<td>Nesting depth and possible cycles</td>
+</tr>
+<tr>
+<td><code>StagePost</code></td>
+<td>The root's <code>Success</code> or <code>Failure</code> method</td>
+</tr>
+</tbody>
+</table>
+<p>A direct call to <a href="/projects/tagex/parameters.html#using-parameters-without-directives"><code>ProcessParams</code></a>
+returns its own errors without the processing layers above.</p>
+<h2 id="validation-failures-vs-framework-errors">Validation failures vs. framework errors</h2>
+<p><code>StageDirective</code> alone cannot tell you whether the handler actually
+ran. A <code>*tagex.HandleError</code> means <code>Handle</code> returned an error. A type
+mismatch or unknown directive can prevent that call altogether.</p>
+<p>If a handler may also fail because a service is unavailable, inspect
+the handler's underlying error before telling a user to change a value.
+For a handler that returns an application-defined <code>ErrOutOfRange</code>, the
+following fragment identifies that specific rejection.</p>
+<pre><code class="language-go">var handler *tagex.HandleError
+if errors.As(err, &amp;handler) &amp;&amp; errors.Is(handler, ErrOutOfRange) {
+	// Ask the caller to supply a value within the allowed range.
+}
+</code></pre>
+<p>The sample above assumes one failure. The <a href="/projects/tagex/quick-start.html">Quickstart</a>
+uses a formatted error instead of a sentinel. You can still inspect
+<code>handler.Nested</code> or unwrap <code>handler</code> to get the original error.</p>
+<h2 id="collecting-every-error">Collecting every error</h2>
+<p>Use <code>ProcessStructAll</code> to return several field errors in one call.
+For example, the <a href="/projects/tagex/cookbook.html#report-several-invalid-items">order recipe</a>
+reports two invalid quantities with their item indices.</p>
+<ul>
+<li>Within a failing tag, later segments of the same chain are skipped.
+Other tags and fields can still run, including mutations.</li>
+<li>With field failures and no structural failure, Tagex passes the joined
+error to <code>Failure</code> once. If that hook is absent or returns <code>nil</code>, the
+caller receives the joined error.</li>
+<li>A structural failure ends the walk immediately and takes precedence
+over previously collected field errors.</li>
+<li>If <code>Failure</code> itself fails, inspect <a href="/projects/tagex/hooks.html#when-a-hook-fails"><code>HookError.Cause</code></a>
+to recover the original processing error.</li>
+</ul>
+<p><code>errors.As</code> on a joined error finds the first matching error. To inspect
+each field, check for <code>interface{ Unwrap() []error }</code> and apply <code>errors.As</code>
+to each child. Handle a non-nil, non-joined error too. Map iteration order
+is unspecified, so use field paths to identify failures in map entries.</p>
+<h2 id="error-types">Error types</h2>
+<p>All types below are pointers from package <code>tagex</code>. Registration errors
+can occur before a walk begins.</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>*EmptyDirectiveNameError</code></td>
+<td>The registered name is blank.</td>
+</tr>
+<tr>
+<td><code>*DuplicateDirectiveError</code></td>
+<td>That registry already has a directive with this name.</td>
+</tr>
+<tr>
+<td><code>*InvalidTargetError</code></td>
+<td>The target is not a non-nil pointer to a struct.</td>
+</tr>
+<tr>
+<td><code>*NilTagError</code></td>
+<td>One of the supplied tags is nil.</td>
+</tr>
+<tr>
+<td><code>*ProcessError</code></td>
+<td>Describes the stage and wraps a cause.</td>
+</tr>
+<tr>
+<td><code>*TagError</code></td>
+<td>Identifies the key on a field and wraps its processing error.</td>
+</tr>
+<tr>
+<td><code>*HookError</code></td>
+<td>A lifecycle method returned an error.</td>
+</tr>
+<tr>
+<td><code>*DirectiveParseError</code></td>
+<td>A nonempty segment has no directive name.</td>
+</tr>
+<tr>
+<td><code>*UnknownDirectiveError</code></td>
+<td>The selected registry has no matching directive.</td>
+</tr>
+<tr>
+<td><code>*ParamParseError</code></td>
+<td>An argument lacks a valid key and value.</td>
+</tr>
+<tr>
+<td><code>*MissingParamError</code></td>
+<td>A required argument is missing.</td>
+</tr>
+<tr>
+<td><code>*ParamConflictError</code></td>
+<td>A parameter specifies both <code>required</code> and <code>default</code>.</td>
+</tr>
+<tr>
+<td><code>*ConversionError</code></td>
+<td>The argument could not be converted to the requested type.</td>
+</tr>
+<tr>
+<td><code>*UnsupportedParamTypeError</code></td>
+<td>The built-in converter cannot handle this field kind.</td>
+</tr>
+<tr>
+<td><code>*TypeMismatchError</code></td>
+<td>The field and handler types are incompatible.</td>
+</tr>
+<tr>
+<td><code>*FieldAccessError</code></td>
+<td>A field could not be read or parameter binding received an invalid target.</td>
+</tr>
+<tr>
+<td><code>*HandleError</code></td>
+<td>The directive's <code>Handle</code> method returned an error.</td>
+</tr>
+<tr>
+<td><code>*FieldSetError</code></td>
+<td>A mutation could not be written back.</td>
+</tr>
+<tr>
+<td><code>*MaxDepthError</code></td>
+<td>The walk exceeded its nesting limit.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="if-a-rule-never-seems-to-run">If a rule never seems to run</h2>
+<p>A missing tag key and an unknown directive behave differently. If you
+create a registry for <code>check</code> but the field uses <code>checks</code>, Tagex skips
+that tag. There is no matching key. If the field uses <code>check</code> and names
+an unregistered directive, the lookup returns <code>*UnknownDirectiveError</code>.</p>
+<p>Check that the field is exported, that the tag is valid Go syntax and
+that you passed the intended registry. Run <code>go vet ./...</code> from your
+module folder to catch malformed Go struct tags. A test with a value that
+must fail can catch a misspelled key that is otherwise legal Go.</p>

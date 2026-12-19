@@ -1,0 +1,205 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Tagex · Directives"
+intro: "A directive is a named operation on a field of a particular Go type. It can inspect the value, reject it or supply a replacement."
+project_nav: "nav-project.html"
+project_id: "tagex"
+project_name: "Tagex"
+nav_label: "Directives"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/tagex"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/tagex"
+---
+<h1 id="directives">Directives</h1>
+<p>A directive is a named operation on a field of a particular Go type.
+It can inspect the value, reject it or supply a replacement.</p>
+<h2 id="introduction">Introduction</h2>
+<p>A field declaration identifies the operation to run. Your application
+provides the implementation. A label such as <code>range</code> or <code>trim</code> has no
+behavior until you register a directive under that name.</p>
+<p>Here is the interface defined by Tagex. The type parameter <code>T</code> is the
+type your handler receives and returns.</p>
+<pre><code class="language-go">type Directive[T any] interface {
+	Name() string
+	Mode() DirectiveMode
+	Handle(val T) (T, error)
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>What Tagex uses it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Name</code></td>
+<td>The lookup name inside one registry. Return a stable name without surrounding spaces.</td>
+</tr>
+<tr>
+<td><code>Mode</code></td>
+<td>Whether to assign a successful result back to the field.</td>
+</tr>
+<tr>
+<td><code>Handle</code></td>
+<td>The operation itself. Returning an error stops the current chain.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="register-the-implementation">Register the implementation</h2>
+<p>This fragment uses the <code>Car</code> and <code>RangeDirective</code> types from the
+<a href="/projects/tagex/quick-start.html#1-save-the-program">Quickstart</a>.</p>
+<pre><code class="language-go">check := tagex.NewTag(&quot;check&quot;)
+tagex.MustRegisterDirective(check, &amp;RangeDirective{})
+err := check.ProcessStruct(&amp;car)
+</code></pre>
+<p><code>check</code> selects the tag key. <code>RangeDirective.Name()</code> returns <code>range</code>,
+so the annotation <code>check:&quot;range, min=2, max=4&quot;</code> selects that directive.
+Tagex infers the type argument from the directive's methods.</p>
+<p>Use a pointer to a struct even when the directive has no parameters.
+Tagex calls <a href="/projects/tagex/parameters.html">the parameter binder</a> before every handler,
+and it requires a struct pointer. A value with value-receiver methods
+can satisfy the interface yet fail when Tagex tries to bind parameters.</p>
+<p>A blank name causes <code>*EmptyDirectiveNameError</code>. A second registration
+with the same name on the same tag causes <code>*DuplicateDirectiveError</code>.
+<a href="/projects/tagex/reference.html#register-a-directive">Choose the registration function</a>
+according to how your application should handle setup errors.</p>
+<h2 id="evalmode-vs-mutmode">EvalMode vs MutMode</h2>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>On a successful call to <code>Handle</code></th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>EvalMode</code></td>
+<td>Checks the error and discards the returned value</td>
+<td>Flag an invalid count for review</td>
+</tr>
+<tr>
+<td><code>MutMode</code></td>
+<td>Assigns the returned value to the field</td>
+<td>Trim a username or cap a setting</td>
+</tr>
+</tbody>
+</table>
+<p>An error prevents assignment of that handler's return value in either
+mode. <code>EvalMode</code> does not make the input immutable. A handler can still
+change the contents of a map, a slice or a value behind a pointer.</p>
+<p>For example, the <a href="/projects/tagex/cookbook.html#clamp-a-value-to-a-fixed-range">volume directive</a>
+supplies the closest allowed value. These methods belong to its
+<code>ClampDirective</code> type.</p>
+<pre><code class="language-go">func (*ClampDirective) Mode() tagex.DirectiveMode { return tagex.MutMode }
+
+func (d *ClampDirective) Handle(val int) (int, error) {
+	return min(max(val, d.Min), d.Max), nil
+}
+</code></pre>
+<h2 id="chaining-directives">Chaining directives</h2>
+<p>Separate operations on one field with <code>;</code>. Tagex runs them from left
+to right. A successful mutation becomes the input to the next operation.</p>
+<p>For a username containing <code>&quot;  Ada  &quot;</code>, the <a href="/projects/tagex/cookbook.html#normalize-a-name">account import</a>
+can give two different results with the same three operations.</p>
+<table>
+<thead>
+<tr>
+<th>Tag value</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>trim;lower;maxlen, n=3</code></td>
+<td>The check receives <code>ada</code> and passes.</td>
+</tr>
+<tr>
+<td><code>maxlen, n=3;trim;lower</code></td>
+<td>The check receives the padded name and fails. Neither mutation runs.</td>
+</tr>
+</tbody>
+</table>
+<p>A failure stops the chain, including under <code>ProcessStructAll</code>. If a
+previous operation already changed the field, its effect can remain.
+See <a href="/projects/tagex/architecture.html#mutation-and-recovery">map entries and partial changes</a>.</p>
+<p>Empty segments are skipped. To put a literal separator inside a parameter,
+<a href="/projects/tagex/parameters.html#quoting-values">quote its value</a>.</p>
+<h2 id="field-type-and-t">Field type and <code>T</code></h2>
+<p>Use the field's declared type for <code>T</code>. Tagex does not convert an <code>int64</code>
+field to <code>int</code> for a handler, even if its value fits. A named type such
+as <code>type Quantity int</code> is distinct from <code>int</code>. A mismatch produces
+<code>*TypeMismatchError</code> before <code>Handle</code> runs.</p>
+<p>For an interface field, the handler's result type must be assignable
+to that field and the current value must satisfy the handler's type.
+An interface field is a traversal boundary even when its dynamic value
+is a struct.</p>
+<h2 id="multiple-tags-in-one-pass">Multiple tags in one pass</h2>
+<p>To normalize and then check each field, supply the registries in that
+order. This fragment assumes <code>clean</code> and <code>check</code> are registered tags.</p>
+<pre><code class="language-go">err := tagex.ProcessStruct(&amp;data, clean, check)
+</code></pre>
+<p>Tagex applies both tags to the first field before visiting the second.
+If a check depends on all fields having been normalized, run two
+separate passes and check the first error before starting the second.
+Each pass invokes the <a href="/projects/tagex/hooks.html">root hooks</a> again.</p>
+<h2 id="nested-structs-and-collections">Nested structs and collections</h2>
+<p>The walk visits exported fields in declaration order. It applies the
+field's own tags before descending, even if the field is a pointer or a
+collection. An untagged parent can contain tagged fields.</p>
+<table>
+<thead>
+<tr>
+<th>Field shape</th>
+<th>Which values Tagex visits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Named or embedded struct</td>
+<td>Its exported fields</td>
+</tr>
+<tr>
+<td>Pointer</td>
+<td>The pointed-to value, if present</td>
+</tr>
+<tr>
+<td>Slice or array</td>
+<td>Elements in index order</td>
+</tr>
+<tr>
+<td>Map</td>
+<td>Values in unspecified order. Keys are skipped.</td>
+</tr>
+<tr>
+<td>Interface</td>
+<td>Only the field itself</td>
+</tr>
+</tbody>
+</table>
+<p>A tag on a slice must handle the slice. To check a field on every
+element, place the tag on that field in the element type. The
+<a href="/projects/tagex/cookbook.html#report-several-invalid-items">order example</a> produces paths
+such as <code>Items[2].Quantity</code>. A map entry might yield <code>ByVIN[1HGCM].Doors</code>.</p>
+<p>A recursion depth limit of 1,000 bounds the walk. Pointers and collection
+elements also contribute to depth. Cyclic data and sufficiently deep
+acyclic data can both produce <code>*MaxDepthError</code>.</p>
+<h2 id="concurrency">Concurrency</h2>
+<p>Finish registration before processing. Reuse a configured <code>*Tag</code> across
+goroutines with independent inputs. Leave its key and registered templates
+unchanged. A handler or hook that tries to register on a tag participating
+in the current call can block indefinitely.</p>
+<p>Each directive invocation gets a shallow copy. Scalar parameters belong
+to that invocation. Protect mutable state shared through maps, slices or
+pointers and coordinate access to any shared input.</p>
+<h2 id="notes">Notes</h2>
+<ul>
+<li>Unexported target fields are skipped. Export the field if it needs processing.</li>
+<li>Panics in application handlers and converters propagate to the caller.
+Return errors for expected failures.</li>
+</ul>

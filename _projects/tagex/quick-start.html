@@ -1,0 +1,194 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Quickstart"
+intro: "Use a struct tag to check the number of doors in a car listing. Change the accepted range without rewriting the code that checks it."
+project_nav: "nav-project.html"
+project_id: "tagex"
+project_name: "Tagex"
+nav_label: "Quickstart"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/tagex"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/tagex"
+---
+<h1 id="quickstart">Quickstart</h1>
+<p>Use a struct tag to check the number of doors in a car listing. Change the
+accepted range without rewriting the code that checks it.</p>
+<h2 id="introduction">Introduction</h2>
+<p>Suppose you're importing listings from two dealers. Your catalog counts
+side doors. One dealer counts the rear hatch as a door too. A hatchback
+with four side doors can arrive with a count of five. Silently changing
+that five to a four would hide a disagreement about what the number means.</p>
+<p>For this import, you decide to accept counts from two through four and
+flag anything else for review. The bounds belong to the catalog. The
+operation itself, checking whether an integer falls within a range,
+could apply to many fields.</p>
+<p>Tagex calls a named operation a <strong>directive</strong>. You'll use a directive
+called <code>range</code> and put the bounds on the <code>Doors</code> field. When your program
+asks Tagex to process a car, Tagex reads those bounds and calls your
+directive with the door count. The check leaves the original count intact.</p>
+<h3 id="prerequisites">Prerequisites</h3>
+<p>You'll need a plain-text editor, <a href="https://go.dev/dl/">Go 1.22 or newer</a>
+and internet access to download the library. It helps to recognize a
+Go struct and a method. You can run this example without cloning the
+Tagex repository.</p>
+<h4 id="prepare-a-working-folder">Prepare a working folder</h4>
+<p>Create an empty folder named <code>tagex-demo</code> in your file manager. If you're
+following a cookbook recipe, use a new folder for that recipe instead.
+Open a terminal in the folder so that Go creates the example files there.</p>
+<ul>
+<li><strong>Windows</strong>. Open the folder in File Explorer. Click the address bar,
+type <code>powershell</code> and press Enter.</li>
+<li><strong>macOS</strong>. Press Command-Space, type <code>Terminal</code> and press Return. Type
+<code>cd</code> followed by a space. Drag the folder from Finder into Terminal
+and press Return.</li>
+<li><strong>Linux</strong>. Open the folder in your file manager. Right-click the empty
+area and choose <strong>Open in Terminal</strong>. If that option is missing, open
+Terminal, type <code>cd</code> followed by a space, drag the folder into the
+terminal and press Enter.</li>
+</ul>
+<p>Type <code>pwd</code> and press Enter. The path should end with your folder's name.
+If it doesn't, repeat the steps above. Run <code>go version</code>. Look for
+<code>go1.22</code> or later. If the command is missing, <a href="https://go.dev/doc/install">install Go</a>,
+then reopen the terminal in your folder.</p>
+<h4 id="add-tagex-to-your-program">Add Tagex to your program</h4>
+<p>Run these commands one at a time in the terminal.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-sh">go mod init example.com/tagex-demo
+go get github.com/tedla-brandsema/tagex@v0.5.0
+</code></pre>
+<!-- raw HTML omitted -->
+<p>The first command creates <code>go.mod</code>, the file that identifies this Go
+module. The second adds Tagex v0.5.0 as a dependency. Run <code>ls</code> and
+look for <code>go.mod</code> and <code>go.sum</code>. If Go says <code>go.mod already exists</code>,
+check <code>pwd</code> before continuing. Use a fresh folder to avoid changing
+another project's dependencies.</p>
+<p>If you came from the <a href="/projects/tagex/cookbook.html#find-an-example">cookbook</a>, return to
+your recipe now and use its program.</p>
+<h2 id="1-save-the-program">1. Save the program</h2>
+<p>Right-click <a href="https://raw.githubusercontent.com/tedla-brandsema/tagex/29cd98d808f1a81192c01172a857e267a06bda48/examples/validate/main.go">main.go</a> and choose
+<strong>Save Link As</strong>. Save it in <code>tagex-demo</code> beside <code>go.mod</code>.
+Alternatively, copy the complete program below into a plain-text file
+named <code>main.go</code>.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">// Validate runs an EvalMode directive that checks an int field falls within a
+// range, without changing the field.
+package main
+
+import (
+	&quot;fmt&quot;
+
+	&quot;github.com/tedla-brandsema/tagex&quot;
+)
+
+// RangeDirective checks that an int field is within [Min, Max].
+// Min and Max are filled from the tag args before Handle runs.
+type RangeDirective struct {
+	Min int `param:&quot;min&quot;`
+	Max int `param:&quot;max&quot;`
+}
+
+func (d *RangeDirective) Name() string              { return &quot;range&quot; }
+func (d *RangeDirective) Mode() tagex.DirectiveMode { return tagex.EvalMode }
+
+func (d *RangeDirective) Handle(val int) (int, error) {
+	if val &lt; d.Min || val &gt; d.Max {
+		return val, fmt.Errorf(&quot;value %d out of range [%d, %d]&quot;, val, d.Min, d.Max)
+	}
+	return val, nil
+}
+
+type Car struct {
+	Name  string
+	Doors int `check:&quot;range, min=2, max=4&quot;`
+}
+
+func main() {
+	checkTag := tagex.NewTag(&quot;check&quot;)
+	tagex.MustRegisterDirective(checkTag, &amp;RangeDirective{})
+
+	cars := []Car{
+		{Name: &quot;Citroën 2CV&quot;, Doors: 4},
+		{Name: &quot;VW Golf&quot;, Doors: 5},
+	}
+
+	for _, car := range cars {
+		if err := checkTag.ProcessStruct(&amp;car); err != nil {
+			fmt.Printf(&quot;%s failed: %v\n&quot;, car.Name, err)
+			continue
+		}
+		fmt.Printf(&quot;%s passed\n&quot;, car.Name)
+	}
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<p>Run <code>ls</code> in the terminal. If the file is called <code>main.go.txt</code>, rename it
+to <code>main.go</code>. Open it in your editor and find the <code>Doors</code> field.</p>
+<h2 id="2-read-the-tag">2. Read the tag</h2>
+<p>The text between backticks after <code>Doors int</code> is a Go struct tag. Read
+<code>check:&quot;range, min=2, max=4&quot;</code> in three parts.</p>
+<ol>
+<li><strong>Which fields?</strong> <code>tagex.NewTag(&quot;check&quot;)</code> creates a place to register
+operations for the key <code>check</code>. The <code>Name</code> field has no such tag,
+so this check skips it.</li>
+<li><strong>Which operation?</strong> <code>MustRegisterDirective</code> registers your
+<code>RangeDirective</code> under the name returned by <code>Name()</code>. That's what
+connects the word <code>range</code> on the field to the code in <code>Handle</code>.</li>
+<li><strong>Which bounds?</strong> The <code>param</code> tags tell Tagex to put <code>2</code> into <code>Min</code>
+and <code>4</code> into <code>Max</code> on a copy of the directive. The field value goes
+to <code>Handle</code> as the integer <code>val</code>.</li>
+</ol>
+<p><img src="/projects/tagex/assets/range-directive.svg" alt="The check key selects range. The bounds include four doors and exclude five."></p>
+<h2 id="3-run-the-check">3. Run the check</h2>
+<p>Each call to <code>checkTag.ProcessStruct(&amp;car)</code> passes a pointer to one car.
+The method checks the tagged field and returns an error if the rule
+rejects the value. Run the program from the folder containing <code>main.go</code>.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-sh">go run main.go
+</code></pre>
+<!-- raw HTML omitted -->
+<!-- raw HTML omitted -->
+<pre><code class="language-text">Citroën 2CV passed
+VW Golf failed: tag &quot;check&quot; error: directive processing field &quot;Doors&quot; directive &quot;range&quot;: value 5 out of range [2, 4]
+</code></pre>
+<!-- raw HTML omitted -->
+<p><strong>The second line is expected.</strong> The Citroën is exactly at the upper
+bound. The Golf exceeds it. The error tells you which field failed
+(<code>Doors</code>), which operation rejected it (<code>range</code>) and which values are
+allowed (<code>[2, 4]</code>). The program prints that error and continues.</p>
+<p>The directive uses <code>EvalMode</code>. Tagex checks the error from <code>Handle</code>
+and ignores its returned integer. The original count of five remains available
+for review.</p>
+<h2 id="4-change-the-policy">4. Change the policy</h2>
+<p>Suppose the catalog now accepts listings that count the hatch. What
+should happen to the Golf if the upper bound becomes five?</p>
+<p>On the <code>Doors</code> field in <code>main.go</code>, change only <code>max=4</code> to <code>max=5</code>.
+Save the file and run <code>go run main.go</code> again.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-text">Citroën 2CV passed
+VW Golf passed
+</code></pre>
+<!-- raw HTML omitted -->
+<p>Both listings now pass. The comparison in <code>Handle</code> stayed the same.
+Changing the upper bound changes which counts you accept. It cannot
+tell you whether a particular dealer counted the hatch. If you need
+side-door counts, keep the original limit and clarify the data with
+the dealer.
+If the old result still appears, check that you saved the file in the
+folder printed by <code>pwd</code>.</p>
+<p>If you see <code>unknown directive</code>, compare the first word inside the
+tag's quotes with the string returned by <code>Name()</code>. Restore <code>range</code>
+in both places and rerun the program.</p>
+<h2 id="what-if-both-listings-pass-unexpectedly">What if both listings pass unexpectedly?</h2>
+<p>A tag key is easy to mistype. If the field says <code>checks</code> and the registry
+looks for <code>check</code>, Tagex skips the tag. No rule ran, so there is no
+rejection to report. Restore <code>check</code> on the field and <code>max=4</code>, then
+run the program again. The Golf should fail. Keeping a case you expect
+to fail helps confirm that the rule actually runs.</p>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p><a href="/projects/tagex/cookbook.html#normalize-a-name">Normalize a name before checking it</a>,
+<a href="/projects/tagex/errors.html#validation-failures-vs-framework-errors">inspect a failure in Go</a>
+or <a href="/projects/tagex/architecture.html#from-tag-to-handler">trace the call through Tagex</a>.
+You can delete the demo folder when you're finished.</p>

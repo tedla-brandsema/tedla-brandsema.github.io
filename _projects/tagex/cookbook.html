@@ -1,0 +1,360 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Tagex · Cookbook"
+intro: "Find a recipe for cleaning field values, choosing a policy, interpreting parameters or reporting several problems at once."
+project_nav: "nav-project.html"
+project_id: "tagex"
+project_name: "Tagex"
+nav_label: "Cookbook"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/tagex"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/tagex"
+---
+<h1 id="cookbook">Cookbook</h1>
+<p><a href="#find-an-example">Find a recipe</a> for cleaning field values, choosing
+a policy, interpreting parameters or reporting several problems at once.</p>
+<h2 id="introduction">Introduction</h2>
+<p>When a field contains an unexpected value, the right response depends
+on what that value means. Removing extra spaces from a username can
+preserve what the person typed. Silently changing the quantity on an
+order could change what they buy.</p>
+<p>Tagex leaves that choice to the directive you register. Use <code>MutMode</code>
+when the replacement is a value you're prepared to keep. Use <code>EvalMode</code>
+when you need to report a problem and leave the field available for
+review. You can combine the two, but a failed check won't undo an
+earlier change.</p>
+<h3 id="prerequisites">Prerequisites</h3>
+<p>You'll need a text editor, Go 1.22 or newer and internet access to
+download Tagex v0.5.0. Each example is independent.</p>
+<ol>
+<li><a href="/projects/tagex/quick-start.html#prepare-a-working-folder">Open a terminal in a new folder</a>
+and <a href="/projects/tagex/quick-start.html#add-tagex-to-your-program">add Tagex</a>. Stop when
+you see <code>go.mod</code> and <code>go.sum</code>. You can reuse the same module if you
+save your previous program elsewhere before replacing <code>main.go</code>.</li>
+<li>Right-click the recipe's <code>main.go</code> link and choose <strong>Save Link As</strong>,
+or copy its complete program into your editor. Save it as <code>main.go</code>
+beside <code>go.mod</code>. Run <code>ls</code> to check the filename.</li>
+<li>Run <code>go run main.go</code> from that folder. After an edit, save and repeat
+the same command. If Go cannot find the module, run <code>pwd</code> and check
+that your terminal is in the folder containing <code>go.mod</code>.</li>
+</ol>
+<!-- raw HTML omitted -->
+<h2 id="find-an-example">Find an example</h2>
+<ol>
+<li><a href="#normalize-a-name">Normalize a name</a></li>
+<li><a href="#keep-punctuation-in-a-parameter">Keep punctuation in a parameter</a></li>
+<li><a href="#limit-a-setting">Limit a setting</a></li>
+<li><a href="#parse-a-list-of-numbers">Parse a list of numbers</a></li>
+<li><a href="#act-on-success">Act on success</a></li>
+<li><a href="#clamp-a-value-to-a-fixed-range">Clamp a value to a fixed range</a></li>
+<li><a href="#report-several-invalid-items">Report several invalid items</a></li>
+</ol>
+<!-- raw HTML omitted -->
+<hr>
+<p><strong>Example 1 of 7</strong></p>
+<h2 id="normalize-a-name">Normalize a name</h2>
+<p><a href="#prerequisites">Set up the example folder</a>. Save <a href="https://raw.githubusercontent.com/tedla-brandsema/tagex/29cd98d808f1a81192c01172a857e267a06bda48/examples/chained/main.go">main.go</a>
+there and open it in your editor.</p>
+<p>An account import contains padded usernames. A length check on the raw
+input counts the spaces, even though the application discards them.
+The name you store is the one you want to check.</p>
+<p>Find the tag <code>clean:&quot;trim;lower;maxlen, n=12&quot;</code> on <code>Username</code>.
+Each semicolon starts the next operation. The program registers three
+directives. The first removes surrounding whitespace, the second
+lowercases the result and the last checks its length.</p>
+<p>Run <code>go run main.go</code>.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-text">normalized to &quot;ada&quot;
+rejected: tag &quot;clean&quot; error: directive processing field &quot;Username&quot; directive &quot;maxlen&quot;: &quot;thelongestusername&quot; is longer than 12 characters
+</code></pre>
+<!-- raw HTML omitted -->
+<p>Look at the value in the error. It has already been trimmed and
+lowercased. The check sees the results of both changes, and they stay
+in the field even when the check fails.</p>
+<p><strong>See why order matters.</strong> Change <code>n=12</code> to <code>n=3</code> and rerun. The first
+name still passes because <code>ada</code> is three bytes. Now replace the tag
+with <code>clean:&quot;maxlen, n=3;trim;lower&quot;</code> and rerun. Both names fail.
+The first error shows <code>&quot;  Ada  &quot;</code> with the spaces still present.</p>
+<p>This example calls Go's <code>len</code> on a string, so the limit counts bytes.
+For names outside ASCII, decide whether your rule should count bytes,
+Unicode code points or user-perceived characters.</p>
+<hr>
+<p><strong>Example 2 of 7</strong></p>
+<h2 id="keep-punctuation-in-a-parameter">Keep punctuation in a parameter</h2>
+<p><a href="#prerequisites">Set up the example folder</a> and save this program as <code>main.go</code>.</p>
+<p>A ticket title needs a routing label. Its comma and semicolon are
+part of the label, but Tagex normally reads them as separators. Put
+single quotes around the whole argument value, including the space
+that should separate the label from the title.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">package main
+
+import (
+	&quot;fmt&quot;
+
+	&quot;github.com/tedla-brandsema/tagex&quot;
+)
+
+type Prefix struct {
+	With string `param:&quot;with&quot;`
+}
+
+func (*Prefix) Name() string              { return &quot;prefix&quot; }
+func (*Prefix) Mode() tagex.DirectiveMode { return tagex.MutMode }
+func (p *Prefix) Handle(s string) (string, error) {
+	return p.With + s, nil
+}
+
+type Ticket struct {
+	Title string `render:&quot;prefix, with='[ops, eu; urgent] '&quot;`
+}
+
+func main() {
+	render := tagex.NewTag(&quot;render&quot;)
+	tagex.MustRegisterDirective(render, &amp;Prefix{})
+
+	ticket := Ticket{Title: &quot;Restart worker&quot;}
+	if err := render.ProcessStruct(&amp;ticket); err != nil {
+		fmt.Println(err)
+		return
+	}
+	fmt.Println(ticket.Title)
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<p>Run <code>go run main.go</code>. The quotes disappear and the punctuation stays.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-text">[ops, eu; urgent] Restart worker
+</code></pre>
+<!-- raw HTML omitted -->
+<p>Remove just the space between <code>]</code> and the closing single quote. Save
+and rerun. The result now contains <code>]Restart</code>. For a literal apostrophe,
+use two single quotes inside the value. See <a href="/projects/tagex/parameters.html#quoting-values">quoting values</a>.</p>
+<hr>
+<p><strong>Example 3 of 7</strong></p>
+<h2 id="limit-a-setting">Limit a setting</h2>
+<p><a href="#prerequisites">Set up the example folder</a>. Download
+<a href="https://raw.githubusercontent.com/tedla-brandsema/tagex/29cd98d808f1a81192c01172a857e267a06bda48/examples/policy/main.go">main.go</a> or save the program below.</p>
+<p>A job requests twelve workers. The free plan allows four and the
+premium plan allows sixteen. The work can run with fewer workers,
+so cap the request at the plan's limit. Zero workers would prevent
+the job from running at all, so reject that request.</p>
+<p>The job type is the same on both plans. Its field says <code>plan:&quot;limit&quot;</code>.
+The caller picks one of two registries, each with a different ceiling.
+The limit comes from the current account and can change between calls.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">// Policy applies different worker limits to the same job definition.
+package main
+
+import (
+	&quot;fmt&quot;
+
+	&quot;github.com/tedla-brandsema/tagex&quot;
+)
+
+type limit struct{ ceiling int }
+
+func (*limit) Name() string              { return &quot;limit&quot; }
+func (*limit) Mode() tagex.DirectiveMode { return tagex.MutMode }
+func (d *limit) Handle(n int) (int, error) {
+	if n &lt; 1 {
+		return n, fmt.Errorf(&quot;workers must be positive&quot;)
+	}
+	return min(n, d.ceiling), nil
+}
+
+func policy(ceiling int) *tagex.Tag {
+	tag := tagex.NewTag(&quot;plan&quot;)
+	tagex.MustRegisterDirective(tag, &amp;limit{ceiling: ceiling})
+	return tag
+}
+
+type Job struct {
+	Workers int `plan:&quot;limit&quot;`
+	queued  bool
+}
+
+func (j *Job) Success() error {
+	j.queued = true // Stand in for a queue operation.
+	return nil
+}
+
+func main() {
+	free, premium := policy(4), policy(16)
+	for _, request := range []struct {
+		plan    *tagex.Tag
+		workers int
+	}&#123;&#123;free, 12}, {premium, 12}, {free, 0}} {
+		job := Job{Workers: request.workers}
+		err := request.plan.ProcessStruct(&amp;job)
+		fmt.Printf(&quot;requested=%d workers=%d queued=%t error=%t\n&quot;, request.workers, job.Workers, job.queued, err != nil)
+	}
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<p>Run <code>go run main.go</code>.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-text">requested=12 workers=4 queued=true error=false
+requested=12 workers=12 queued=true error=false
+requested=0 workers=0 queued=false error=true
+</code></pre>
+<!-- raw HTML omitted -->
+<p>Read the rows in order. The free plan reduces twelve to four. The
+premium plan keeps twelve. Both jobs reach <code>Success</code>, which marks
+them as queued. The third request fails before it can be queued.</p>
+<p>Change <code>policy(4)</code> to <code>policy(8)</code> and run again. Only the first row's
+worker count changes. Passing both registries to the same call would
+apply both ceilings. The second ceiling cannot restore workers already
+removed by the first.</p>
+<hr>
+<p><strong>Example 4 of 7</strong></p>
+<h2 id="parse-a-list-of-numbers">Parse a list of numbers</h2>
+<p><a href="#prerequisites">Set up the example folder</a> and save
+<a href="https://raw.githubusercontent.com/tedla-brandsema/tagex/29cd98d808f1a81192c01172a857e267a06bda48/examples/custom-converter/main.go">main.go</a>.</p>
+<p>An inventory adjustment adds three quantities to a starting count.
+The tag supplies <code>addends=1|2|3</code> as a single string. Your calculation
+needs three integers. The default converter handles individual numbers,
+so this directive implements <code>ConvertParam</code> to split the list at each
+vertical bar and parse every part.</p>
+<p>Run <code>go run main.go</code>.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-text">count: 16
+</code></pre>
+<!-- raw HTML omitted -->
+<p>The count starts at ten. The handler adds one, two and three before
+Tagex writes the new count back.</p>
+<p>Change the tag to <code>addends=1|two|3</code> and run again. The error names
+<code>Count</code>, <code>sum</code> and <code>addends</code>. Conversion failed before <code>Handle</code> could
+add anything. Replace <code>two</code> with <code>2</code> and rerun to recover.
+<a href="/projects/tagex/parameters.html#custom-conversion-with-paramconverter">Custom conversion</a>
+explains how to reuse the default converter for other parameters.</p>
+<hr>
+<p><strong>Example 5 of 7</strong></p>
+<h2 id="act-on-success">Act on success</h2>
+<p><a href="#prerequisites">Set up the example folder</a> and save a fresh copy of the
+<a href="#limit-a-setting">job program</a> as <code>main.go</code>. You can also download
+<a href="https://raw.githubusercontent.com/tedla-brandsema/tagex/29cd98d808f1a81192c01172a857e267a06bda48/examples/policy/main.go">main.go</a> directly.</p>
+<p>A limit applies to one field. Queuing a job depends on the whole job
+being ready. Putting the queue action inside <code>Handle</code> could send the job
+before a later field fails. The program puts that action in <code>Job.Success</code>.
+It uses a boolean to stand in for the queue.</p>
+<p>Run <code>go run main.go</code>. Look for <code>queued=true</code> on the first two rows.
+The third job has no workers and stays out of the queue.</p>
+<p><strong>What if the queue is offline?</strong> In <code>main.go</code>, replace the entire
+<code>Success</code> method with this version. Leave the other code intact.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">func (j *Job) Success() error {
+	return fmt.Errorf(&quot;queue offline&quot;)
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<p>Save and run <code>go run main.go</code> again.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-text">requested=12 workers=4 queued=false error=true
+requested=12 workers=12 queued=false error=true
+requested=0 workers=0 queued=false error=true
+</code></pre>
+<!-- raw HTML omitted -->
+<p>The first job still has four workers. Its field rule succeeded, but
+queuing failed. The last job never reached <code>Success</code>. All three calls
+returned errors, and none queued a job. Always check the error returned
+by <code>ProcessStruct</code>. A failed <code>Success</code> hook does not trigger <code>Failure</code>.
+See <a href="/projects/tagex/hooks.html#hook-order">hook order</a>.</p>
+<hr>
+<p><strong>Example 6 of 7</strong></p>
+<h2 id="clamp-a-value-to-a-fixed-range">Clamp a value to a fixed range</h2>
+<p><a href="#prerequisites">Set up the example folder</a> and save
+<a href="https://raw.githubusercontent.com/tedla-brandsema/tagex/29cd98d808f1a81192c01172a857e267a06bda48/examples/mutate/main.go">main.go</a>.</p>
+<p>A volume control accepts settings from zero to one hundred. The product
+should use the nearest valid setting when an old configuration exceeds
+that range. Here the bounds belong to the field, so the tag itself
+supplies them in <code>settings:&quot;clamp, min=0, max=100&quot;</code>.</p>
+<p>Run <code>go run main.go</code>.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-text">clamped volume: 100
+</code></pre>
+<!-- raw HTML omitted -->
+<p>The program starts with <code>Volume: 250</code>. The handler returns the upper
+bound and <code>MutMode</code> writes it back. Change the input to <code>Volume: -5</code>
+and run again. The stored volume becomes zero.</p>
+<p>If the limits depend on who is making the request, <a href="#limit-a-setting">choose a policy at
+runtime</a>. If the original value must survive a failed
+check, use an <a href="/projects/tagex/quick-start.html">evaluation directive</a>.</p>
+<hr>
+<p><strong>Example 7 of 7</strong></p>
+<h2 id="report-several-invalid-items">Report several invalid items</h2>
+<p><a href="#prerequisites">Set up the example folder</a> and save this program as <code>main.go</code>.</p>
+<p>A shopper submits three quantities. Two need corrections. If checkout
+stops on the first invalid item, the shopper has to submit the order
+again to discover the second one.</p>
+<p>Use <code>ProcessStructAll</code> to collect field errors. The tag belongs on
+<code>Item.Quantity</code>. Tagex visits each item in the order and includes the
+slice index in the error path.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">package main
+
+import (
+	&quot;errors&quot;
+	&quot;fmt&quot;
+
+	&quot;github.com/tedla-brandsema/tagex&quot;
+)
+
+type Positive struct{}
+
+func (*Positive) Name() string              { return &quot;positive&quot; }
+func (*Positive) Mode() tagex.DirectiveMode { return tagex.EvalMode }
+func (*Positive) Handle(n int) (int, error) {
+	if n &lt; 1 {
+		return n, fmt.Errorf(&quot;quantity must be positive, got %d&quot;, n)
+	}
+	return n, nil
+}
+
+type Item struct {
+	Quantity int `check:&quot;positive&quot;`
+}
+
+type Order struct {
+	Items []Item
+}
+
+func main() {
+	check := tagex.NewTag(&quot;check&quot;)
+	tagex.MustRegisterDirective(check, &amp;Positive{})
+
+	order := Order{Items: []Item&#123;&#123;Quantity: 0}, {Quantity: 3}, {Quantity: -2}}}
+	err := check.ProcessStructAll(&amp;order)
+	if err == nil {
+		fmt.Println(&quot;Order accepted&quot;)
+		return
+	}
+
+	joined, ok := err.(interface{ Unwrap() []error })
+	if !ok {
+		fmt.Println(err)
+		return
+	}
+	for _, failure := range joined.Unwrap() {
+		var field *tagex.ProcessError
+		if errors.As(failure, &amp;field) {
+			fmt.Printf(&quot;%s: %v\n&quot;, field.FieldPath, field.Cause)
+		}
+	}
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<p>Run <code>go run main.go</code>.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-text">Items[0].Quantity: quantity must be positive, got 0
+Items[2].Quantity: quantity must be positive, got -2
+</code></pre>
+<!-- raw HTML omitted -->
+<p>Indices start at zero. The first and third quantities failed. The second
+item had a quantity of three, so it needs no correction.</p>
+<p>Change <code>0</code> and <code>-2</code> to <code>1</code> in the order and run again. The program prints
+<code>Order accepted</code>. If a single field has several chained checks, its
+chain still stops at the first failure. See <a href="/projects/tagex/errors.html#collecting-every-error">collecting every error</a>.</p>

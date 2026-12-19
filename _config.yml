@@ -31,3 +31,30 @@ exclude:
   - Gemfile
   - Gemfile.lock
   - generate-responsive-heroes.sh
+
+# Preserve links to the hand-written guides after regenerating the collection.
+defaults:
+  - scope:
+      path: "_projects/tagex/quick-start.html"
+    values:
+      redirect_from:
+        - /projects/tagex/getting-started.html
+        - /projects/tagex/guides/guide-1-tag-driven-behavior.html
+  - scope:
+      path: "_projects/tagex/directives.html"
+    values:
+      redirect_from: /projects/tagex/guides/guide-2-capability-selection.html
+  - scope:
+      path: "_projects/tagex/hooks.html"
+    values:
+      redirect_from:
+        - /projects/tagex/guides/guide-3-post-processing-as-a-success-boundary.html
+        - /projects/tagex/guides/guide-6-lifecycle-hooks-in-practice.html
+  - scope:
+      path: "_projects/tagex/errors.html"
+    values:
+      redirect_from: /projects/tagex/guides/guide-4-validation-as-a-special-case.html
+  - scope:
+      path: "_projects/tagex/parameters.html"
+    values:
+      redirect_from: /projects/tagex/guides/guide-5-custom-converters-and-semantic-parsing.html

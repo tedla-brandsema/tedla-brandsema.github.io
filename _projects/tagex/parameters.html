@@ -1,0 +1,246 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Tagex · Parameters"
+intro: "Give the same directive different settings on different fields. Tagex converts the arguments written in a tag into values your handler can use directly."
+project_nav: "nav-project.html"
+project_id: "tagex"
+project_name: "Tagex"
+nav_label: "Parameters"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/tagex"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/tagex"
+---
+<h1 id="parameters">Parameters</h1>
+<p>Give the same directive different settings on different fields.
+Tagex converts the arguments written in a tag into values your handler
+can use directly.</p>
+<h2 id="introduction">Introduction</h2>
+<p>The field supplies the value to process. The tag supplies the settings
+for that operation. Keeping them separate lets one range check enforce
+different bounds without a new implementation for each field.</p>
+<p>In the <a href="/projects/tagex/quick-start.html#2-read-the-tag">Quickstart</a>, <code>Doors</code> holds a
+door count. The tag <code>check:&quot;range, min=2, max=4&quot;</code> supplies the bounds.
+The directive declares two exported fields to receive them.</p>
+<pre><code class="language-go">type RangeDirective struct {
+	Min int `param:&quot;min&quot;`
+	Max int `param:&quot;max&quot;`
+}
+</code></pre>
+<p>Tagex puts <code>2</code> into <code>Min</code> and <code>4</code> into <code>Max</code> on a copy of the directive.
+Only then does it call <code>Handle</code> with the door count. A parameter error
+stops that operation before the handler sees the value.</p>
+<h2 id="required-and-default">required and default</h2>
+<p>Parameters are required unless you say otherwise. Choose one of these
+declarations for a field on the directive.</p>
+<table>
+<thead>
+<tr>
+<th>Declaration</th>
+<th>If the argument is absent</th>
+<th>If the argument is supplied</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>param:&quot;min&quot;</code> or <code>param:&quot;min, required=true&quot;</code></td>
+<td><code>*MissingParamError</code></td>
+<td>Convert the argument</td>
+</tr>
+<tr>
+<td><code>param:&quot;min, required=false&quot;</code></td>
+<td>Keep the existing field value</td>
+<td>Convert the argument</td>
+</tr>
+<tr>
+<td><code>param:&quot;min, default=2&quot;</code></td>
+<td>Convert <code>2</code></td>
+<td>Convert the argument</td>
+</tr>
+</tbody>
+</table>
+<p>A default already makes the argument optional. Combining <code>default</code> with
+either <code>required=true</code> or <code>required=false</code> causes <code>*ParamConflictError</code>,
+even if the caller supplies the argument.</p>
+<p><strong>Keeping a value and applying a default differ.</strong> If the registered
+template has <code>Min: 1</code> and the tag omits <code>min</code>, <code>required=false</code> keeps
+one. With <code>default=2</code>, the handler sees two.</p>
+<p>Tagex looks up arguments by name. If the same name occurs more than
+once, the last value wins. An argument with no corresponding <code>param</code>
+field is unused. A typo in an optional name can therefore leave a
+default in effect without producing an error.</p>
+<h2 id="empty-values">Empty values</h2>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sep=</code></td>
+<td>Malformed pair. Returns <code>*ParamParseError</code>.</td>
+</tr>
+<tr>
+<td><code>sep=''</code></td>
+<td>Explicit empty string.</td>
+</tr>
+<tr>
+<td><code>sep=' '</code></td>
+<td>One space.</td>
+</tr>
+<tr>
+<td>No <code>sep</code> argument</td>
+<td>Follow the required or default rule above.</td>
+</tr>
+</tbody>
+</table>
+<p>An explicit empty string still goes through conversion. It is valid for a
+string parameter but fails the built-in integer conversion.</p>
+<h2 id="quoting-values">Quoting values</h2>
+<p>A comma starts the next argument and a semicolon starts the next
+directive. Enclose a value in single quotes to preserve these characters
+or leading and trailing spaces. Within a quoted value, write two single
+quotes for one literal apostrophe.</p>
+<table>
+<thead>
+<tr>
+<th>Text inside the tag</th>
+<th>Value passed to conversion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>with='[ops, eu; urgent] '</code></td>
+<td><code>&quot;[ops, eu; urgent] &quot;</code> including the final space</td>
+</tr>
+<tr>
+<td><code>msg='it''s ready'</code></td>
+<td><code>&quot;it's ready&quot;</code></td>
+</tr>
+<tr>
+<td><code>pattern=a=b</code></td>
+<td><code>&quot;a=b&quot;</code> because only the first equals sign splits the pair</td>
+</tr>
+</tbody>
+</table>
+<p>Go reads the struct tag before Tagex sees it. In this field declaration,
+write two backslashes so that Go passes one to Tagex. The single quotes
+keep the comma inside the pattern.</p>
+<pre><code class="language-go">type Input struct {
+	Code string `check:&quot;regex, pattern='\\d{1,3}'&quot;`
+}
+</code></pre>
+<p>A directive registered as <code>regex</code> receives <code>\d{1,3}</code> in its <code>pattern</code>
+parameter. Your directive decides how to use it. See the <a href="/projects/tagex/cookbook.html#keep-punctuation-in-a-parameter">complete
+punctuation example</a>.</p>
+<h2 id="default-conversion">Default conversion</h2>
+<p><code>tagex.DefaultConvert(fieldVal, raw, param)</code> takes a settable
+<code>reflect.Value</code>, the argument text and the parameter name for diagnostics.
+It chooses a parser using the destination's Go kind.</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>How the value is read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>string</code></td>
+<td>Assign the text directly</td>
+</tr>
+<tr>
+<td><code>int</code></td>
+<td><code>strconv.Atoi</code></td>
+</tr>
+<tr>
+<td><code>int64</code></td>
+<td><code>strconv.ParseInt</code> in base 10</td>
+</tr>
+<tr>
+<td><code>float64</code></td>
+<td><code>strconv.ParseFloat</code> with 64-bit precision</td>
+</tr>
+<tr>
+<td><code>bool</code></td>
+<td><code>strconv.ParseBool</code></td>
+</tr>
+</tbody>
+</table>
+<p>A failed parse returns <code>*ConversionError</code>. Other kinds, including slices
+and unsigned integers, produce <code>*UnsupportedParamTypeError</code>. A named type
+with an underlying supported kind uses that kind's conversion.</p>
+<h2 id="custom-conversion-with-paramconverter">Custom conversion with ParamConverter</h2>
+<p>Use a converter when a parameter has a meaning beyond its underlying
+Go type. The directive implements this interface from package <code>tagex</code>.</p>
+<pre><code class="language-go">type ParamConverter interface {
+	ConvertParam(field reflect.StructField, fieldValue reflect.Value, raw string) error
+}
+</code></pre>
+<p>Tagex calls <code>ConvertParam</code> for <strong>every</strong> supplied or defaulted parameter
+on that directive. <code>field</code> describes the parameter field on the directive.
+<code>fieldValue</code> is where you store the result. <code>raw</code> contains the text after
+Tagex has processed quoting.</p>
+<p>Parse and assign the value before returning <code>nil</code>. Returning an error
+stops the current segment. Use <code>tagex.NewConversionError(field, raw, target)</code>
+to describe a rejected value. For primitive parameters handled by the
+built-in converter, return the result of <code>tagex.DefaultConvert</code> and pass
+the parameter name as its last argument.</p>
+<p>The <a href="/projects/tagex/cookbook.html#parse-a-list-of-numbers">list recipe</a> turns a single
+argument into a slice of integers. Its <a href="https://raw.githubusercontent.com/tedla-brandsema/tagex/29cd98d808f1a81192c01172a857e267a06bda48/examples/custom-converter/main.go">complete converter</a>
+also shows how to delegate other kinds.</p>
+<h2 id="same-type-different-units">Same type, different units</h2>
+<p>Two limits can both use an <code>int64</code> field named <code>Max</code> and still need
+different parsers.</p>
+<table>
+<thead>
+<tr>
+<th>Annotation</th>
+<th>How the handler's limit is computed</th>
+<th style="text-align:right">Stored limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>check:&quot;bytes,max=10MiB&quot;</code></td>
+<td>Multiply the whole MiB count by 1,048,576</td>
+<td style="text-align:right">10,485,760 bytes</td>
+</tr>
+<tr>
+<td><code>check:&quot;duration,max=250ms&quot;</code></td>
+<td>Parse a duration and require whole nonnegative milliseconds</td>
+<td style="text-align:right">250 milliseconds</td>
+</tr>
+</tbody>
+</table>
+<p>The application registers <code>bytes</code> and <code>duration</code> with separate parsing
+functions. The request data already uses bytes and milliseconds. Swapping
+the literals produces conversion errors even if both request fields are
+zero. Exceeding a correctly configured limit produces a handler error.</p>
+<p>The <a href="https://github.com/tedla-brandsema/tagex/blob/main/docs/units_test.go">unit tests for these two directives</a> check the exact
+limits, values just above them and the swapped arguments. From a Tagex
+checkout, run <code>go test ./docs -run TestUnits -v</code>. These unit conventions
+belong to those directives.</p>
+<h2 id="using-parameters-without-directives">Using parameters without directives</h2>
+<p>Use <code>tagex.ProcessParams</code> when you already have a map of string arguments.
+Pass a pointer to a struct with exported parameter fields. For example,
+inside a Go function that returns an error, you can write the following.</p>
+<pre><code class="language-go">type Config struct {
+	Port int    `param:&quot;port&quot;`
+	Host string `param:&quot;host, default=localhost&quot;`
+}
+
+var cfg Config
+if err := tagex.ProcessParams(&amp;cfg, map[string]string{&quot;port&quot;: &quot;8080&quot;}); err != nil {
+	return err
+}
+</code></pre>
+<p>Here <code>cfg.Port</code> is <code>8080</code> and <code>cfg.Host</code> is <code>&quot;localhost&quot;</code>. The map
+already contains individual values, so leave out tag quoting.
+<code>ProcessParams</code> writes directly to the supplied struct. If a later
+field fails, earlier assignments can remain. Parameter errors are
+returned directly without a <code>ProcessError</code> wrapper.</p>

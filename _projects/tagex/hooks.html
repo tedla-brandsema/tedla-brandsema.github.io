@@ -1,0 +1,110 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Tagex · Lifecycle hooks"
+intro: "Use a hook when a decision belongs to the whole value being processed, such as queuing a job after all its fields have passed."
+project_nav: "nav-project.html"
+project_id: "tagex"
+project_name: "Tagex"
+nav_label: "Lifecycle hooks"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/tagex"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/tagex"
+---
+<h1 id="lifecycle-hooks">Lifecycle hooks</h1>
+<p>Use a hook when a decision belongs to the whole value being processed,
+such as queuing a job after all its fields have passed.</p>
+<h2 id="introduction">Introduction</h2>
+<p>A field handler only knows whether its own operation succeeded. A later
+field can still fail. A hook on the value passed to <code>ProcessStruct</code> or
+<code>ProcessStructAll</code> lets you act before the field walk or after its outcome
+is known. That value is called the <strong>root</strong>.</p>
+<p>Implement only the methods you need. Tagex checks for these interfaces
+automatically. Use pointer receivers when a hook changes the root.</p>
+<pre><code class="language-go">type PreProcessor interface {
+	Before() error
+}
+
+type SuccessPostProcessor interface {
+	Success() error
+}
+
+type FailurePostProcessor interface {
+	Failure(cause error) error
+}
+</code></pre>
+<h2 id="hook-order">Hook order</h2>
+<p>Tagex checks the input and tag pointers first. An invalid input never
+enters the hook sequence. Descending into a nested struct does not start
+a second sequence.</p>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Next step</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Before</code> returns an error</td>
+<td>Return a <code>StagePre</code> error. Skip the walk and both later hooks.</td>
+</tr>
+<tr>
+<td><code>Before</code> succeeds or is absent</td>
+<td>Process the fields.</td>
+</tr>
+<tr>
+<td>The walk fails</td>
+<td>Call <code>Failure(cause)</code> if present. If it returns nil, the caller still receives the original error.</td>
+</tr>
+<tr>
+<td>The walk succeeds</td>
+<td>Call <code>Success</code> if present. If it fails, return a <code>StagePost</code> error. <code>Failure</code> does not run.</td>
+</tr>
+</tbody>
+</table>
+<p>With <code>ProcessStructAll</code> the root receives the joined field errors once.
+A structural failure stops the walk and takes precedence over earlier
+field errors. See the <a href="/projects/tagex/architecture.html#execution-order">execution diagram</a>.</p>
+<h2 id="when-a-hook-fails">When a hook fails</h2>
+<p>Tagex wraps a hook's error in a <code>*HookError</code> and then a <code>*ProcessError</code>.
+If <code>Failure</code> itself fails, the caller needs to distinguish two errors.
+<code>HookError.Err</code> is the hook's own error. <code>HookError.Cause</code> is the
+original walk failure. Unwrapping follows <code>Err</code>.</p>
+<p>After processing, inspect <code>err</code> as follows. This fragment uses the
+standard <code>errors</code> and <code>log</code> packages.</p>
+<pre><code class="language-go">var hook *tagex.HookError
+if errors.As(err, &amp;hook) &amp;&amp; hook.Hook == &quot;Failure&quot; {
+	log.Printf(&quot;field processing failed: %v&quot;, hook.Cause)
+	log.Printf(&quot;failure hook also failed: %v&quot;, hook.Err)
+}
+</code></pre>
+<p>The <a href="/projects/tagex/cookbook.html#act-on-success">queue example</a> demonstrates a different
+case. The fields pass, but the queue operation fails. Check the return
+value of the processing call before reporting success. Put cleanup that
+must happen on every exit path in the caller, since neither post-processing
+hook runs after a failed <code>Before</code>.</p>
+<h2 id="using-hooks-without-tag-processing">Using hooks without tag processing</h2>
+<p>The following package functions each call one method if present. They
+accept any value, return the method's own error and return <code>nil</code> if the
+method is absent.</p>
+<pre><code class="language-go">func InvokePreProcessor(v any) error
+func InvokeSuccessPostProcessor(v any) error
+func InvokeFailurePostProcessor(v any, cause error) error
+</code></pre>
+<p>Use these helpers to manage your own operation. For example, inside a
+function returning <code>error</code>, let <code>doWork(order)</code> perform the work.</p>
+<pre><code class="language-go">if err := tagex.InvokePreProcessor(order); err != nil {
+	return err
+}
+if err := doWork(order); err != nil {
+	hookErr := tagex.InvokeFailurePostProcessor(order, err)
+	return errors.Join(err, hookErr)
+}
+return tagex.InvokeSuccessPostProcessor(order)
+</code></pre>
+<p>Here <code>errors.Join</code> preserves the work error when the failure hook succeeds
+or is absent. Calling these helpers around <code>ProcessStruct</code> would run
+the hooks twice.</p>

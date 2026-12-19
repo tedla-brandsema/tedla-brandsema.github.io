@@ -1,0 +1,155 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Tagex · Architecture"
+intro: "Tagex uses reflection to find tagged fields and typed Go methods to process their values. A registry connects the two."
+project_nav: "nav-project.html"
+project_id: "tagex"
+project_name: "Tagex"
+nav_label: "Architecture"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/tagex"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/tagex"
+---
+<h1 id="tagex-architecture">Tagex architecture</h1>
+<p>Tagex uses reflection to find tagged fields and typed Go methods to
+process their values. A registry connects the two.</p>
+<h2 id="introduction">Introduction</h2>
+<p>A field operation needs to know what to do with a value. It shouldn't
+also need to know how to find that value inside every struct that uses
+it. Tagex separates those jobs. A walker inspects the data structure
+and selects a handler. Your handler receives a value of the type it
+declares.</p>
+<p>Three pieces of the system have different lifetimes.</p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>State</th>
+<th>Lifetime</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Registry (<code>*Tag</code>)</td>
+<td>One tag key and its named directive templates</td>
+<td>Reuse after setup</td>
+</tr>
+<tr>
+<td>Directive copy</td>
+<td>The settings for one operation on one field</td>
+<td>One invocation</td>
+</tr>
+<tr>
+<td>Root struct</td>
+<td>The data and optional hooks around the walk</td>
+<td>Owned by the caller</td>
+</tr>
+</tbody>
+</table>
+<h2 id="from-tag-to-handler">From tag to handler</h2>
+<p>Consider the <a href="/projects/tagex/quick-start.html">Quickstart</a> field <code>Doors int</code> with the tag
+<code>check:&quot;range, min=2, max=4&quot;</code>. There are two separate inputs to the
+handler. The annotation tells it which counts are allowed. The current
+car supplies the count to check.</p>
+<ol>
+<li>The caller passes a car and the registry for <code>check</code>. The walker
+finds <code>Doors</code> and reads the tag with that key.</li>
+<li>The word <code>range</code> selects a registered template. Tagex copies it
+and puts <code>2</code> and <code>4</code> into the copy's <code>Min</code> and <code>Max</code> fields.</li>
+<li>For a five-door listing, the handler receives <code>5</code>. The range check
+rejects it. The error carries the path <code>Doors</code> and the name <code>range</code>.
+The original value is still five.</li>
+</ol>
+<p>If another field uses the same directive with a different upper bound,
+it receives a fresh copy. The first field's settings cannot overwrite
+the second field's integer bounds.</p>
+<p><img src="/projects/tagex/assets/dispatch.svg" alt="A reusable registry supplies a directive template. Field metadata configures a copy. The typed handler receives the field value and only a successful mutation writes back."></p>
+<p>The <a href="https://github.com/tedla-brandsema/tagex/blob/main/tag.go">registry</a> maps a directive name to an implementation
+within one tag key. This lets two libraries give the same name different
+meanings. The caller passes the registries to use on each walk. Passing
+the same pointer twice runs it once. Distinct registries sharing a key
+both see that key's annotation.</p>
+<p>A registry can hold handlers for many Go types. Internally a
+<a href="https://github.com/tedla-brandsema/tagex/blob/main/directive.go">generic wrapper</a> presents a common interface to the
+walker. It checks the reflected field against the handler's type and calls
+<code>Handle(T) (T, error)</code>. The handler itself works with ordinary Go values.</p>
+<h3 id="where-configuration-lives">Where configuration lives</h3>
+<p>The <a href="https://github.com/tedla-brandsema/tagex/blob/main/scan.go">scanner</a> splits the annotation into ordered segments,
+respecting quotes around parameter values. Each segment selects a registered
+template. Tagex makes a shallow copy of the directive and binds arguments
+to the copy's <code>param</code> fields before calling the handler. Two fields can
+therefore use different bounds without changing the registered template.
+A shallow copy still shares data behind pointers, slices and maps.
+Synchronize access to any shared mutable state.</p>
+<p>The <a href="https://github.com/tedla-brandsema/tagex/blob/main/param.go">parameter binder</a> handles defaults, required arguments
+and conversion. A <code>ParamConverter</code> takes responsibility for conversion
+and can delegate individual types to <code>DefaultConvert</code>. The same binder is
+<a href="/projects/tagex/parameters.html#using-parameters-without-directives">available independently</a>
+through <code>ProcessParams</code>, even when there is no tag registry or field walk.</p>
+<h3 id="choosing-behavior-at-runtime">Choosing behavior at runtime</h3>
+<p>Use a tag parameter when the setting belongs to the field definition.
+When it depends on the caller, configure the directive at registration
+and select the registry for that call. The <a href="/projects/tagex/cookbook.html#limit-a-setting">worker policy</a>
+uses the same annotation under two account plans. In both cases the root
+struct owns the decision to enqueue the job after processing succeeds.</p>
+<h2 id="execution-order">Execution order</h2>
+<p>The call checks the root pointer and tags before running any hooks.
+It holds read locks on the selected registries through the walk and hooks.
+Register directives during setup. Registration inside a handler or hook
+on a participating tag would wait for the current call to release its
+own read lock.</p>
+<p>The root's optional <code>Before</code> runs once. For each exported field the walker
+tries tags in caller order, then descends into the field's current value.
+Nested structs and collections contribute to the field path. They share
+the root's lifecycle. See <a href="/projects/tagex/directives.html#nested-structs-and-collections">traversal boundaries</a>.</p>
+<p><img src="/projects/tagex/assets/lifecycle.svg" alt="After input checks, Before may exit early. The walk selects either Failure or Success. Neither post-processing hook invokes the other."></p>
+<p>A directive error stops its chain. <code>ProcessStruct</code> returns from the walk
+immediately. <code>ProcessStructAll</code> continues with remaining tags and fields
+and joins field errors. A structural failure such as reaching the depth
+limit terminates either walk. <a href="/projects/tagex/errors.html">Typed errors</a> preserve the
+processing stage and, where available, the field path, tag and directive.</p>
+<p>The walk selects at most one post-processing hook on the root. An error from <code>Success</code>
+propagates to the caller without invoking <code>Failure</code>. The <a href="/projects/tagex/hooks.html">hook reference</a>
+also explains how to invoke hooks outside a walk.</p>
+<h2 id="mutation-and-recovery">Mutation and recovery</h2>
+<p><code>EvalMode</code> ignores the returned value. A successful <code>MutMode</code> writes it
+back before the next segment reads the field. For example, trimming
+<code>&quot;  ab  &quot;</code> before a three-byte minimum check makes the check fail.
+Reversing the operations checks the padded string and leaves a two-byte
+result. <a href="/projects/tagex/directives.html#chaining-directives">Ordering the checks</a> changes
+which value they evaluate. It cannot provide rollback.</p>
+<p>A map adds another step. Go cannot directly assign a field on a struct
+stored by value in a map. Tagex processes a copy of the entry and puts
+it back when processing of that entry finishes.</p>
+<p>Suppose <code>Rows[&quot;a&quot;].Name</code> starts as <code>&quot;  ab  &quot;</code> and the chain trims it
+before enforcing the three-byte minimum. The <a href="https://github.com/tedla-brandsema/tagex/blob/main/chain_test.go">map test</a>
+checks what the caller sees after the rejection.</p>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Stored name</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ProcessStruct</code></td>
+<td><code>&quot;  ab  &quot;</code></td>
+<td>The walk exits before storing the failing entry.</td>
+</tr>
+<tr>
+<td><code>ProcessStructAll</code></td>
+<td><code>&quot;ab&quot;</code></td>
+<td>The walk records the error, finishes the entry and stores the copy.</td>
+</tr>
+</tbody>
+</table>
+<p>This difference concerns a struct stored by value. Copies containing
+pointers can still change the data those pointers refer to.</p>
+<p>For an all-or-nothing update, process an independent copy and publish it
+only on success. A shallow copy can still share references with the original.
+External effects of handlers and hooks remain the application's responsibility.</p>

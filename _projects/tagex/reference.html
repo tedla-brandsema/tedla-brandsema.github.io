@@ -1,0 +1,127 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Tagex · API reference"
+intro: "Choose how to register a field operation, process a struct and inspect the result. This reference covers Tagex v0.5.0."
+project_nav: "nav-project.html"
+project_id: "tagex"
+project_name: "Tagex"
+nav_label: "API reference"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/tagex"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/tagex"
+---
+<h1 id="api-reference">API reference</h1>
+<p>Choose how to register a field operation, process a struct and inspect the
+result. This reference covers Tagex v0.5.0.</p>
+<h2 id="introduction">Introduction</h2>
+<p>A <code>Tag</code> is a registry for one struct tag key. It associates names in
+your struct tags with Go implementations called directives. You build
+the registry once, then pass it to the processing calls that should use
+those operations.</p>
+<p>The signatures on this page show the public API of
+<a href="https://pkg.go.dev/github.com/tedla-brandsema/tagex@v0.5.0">package tagex</a>.
+Import <code>github.com/tedla-brandsema/tagex</code> in your application and
+qualify package functions with <code>tagex.</code>. For a complete program, start
+with the <a href="/projects/tagex/quick-start.html">Quickstart</a>.</p>
+<h2 id="register-a-directive">Register a directive</h2>
+<pre><code class="language-go">func NewTag(key string) *Tag
+func RegisterDirective[T any](t *Tag, d Directive[T]) error
+func MustRegisterDirective[T any](t *Tag, d Directive[T])
+</code></pre>
+<p><code>NewTag(&quot;check&quot;)</code> creates an empty registry for the key <code>check</code>.
+Register each directive as a non-nil pointer to a struct. Its <code>Name</code>
+method supplies the lookup name. Tagex infers <code>T</code> from the signature
+of <code>Handle</code>.</p>
+<ul>
+<li>Use <code>RegisterDirective</code> when the caller can handle a blank or duplicate
+name. It returns an error and leaves existing registrations intact.</li>
+<li>Use <code>MustRegisterDirective</code> when a registration mistake should stop
+startup. It panics on a registration error.</li>
+</ul>
+<p>Finish registration before sharing a tag. See <a href="/projects/tagex/directives.html">field types and
+registration</a> and <a href="/projects/tagex/directives.html#concurrency">concurrent use</a>.</p>
+<h2 id="which-call-should-i-use">Which call should I use?</h2>
+<pre><code class="language-go">func (t *Tag) ProcessStruct(data any) error
+func (t *Tag) ProcessStructAll(data any) error
+func ProcessStruct(data any, tags ...*Tag) error
+func ProcessStructAll(data any, tags ...*Tag) error
+</code></pre>
+<p>Pass a non-nil pointer to a struct. All four calls return <code>nil</code> on
+success. Successful mutations change the supplied value in place.</p>
+<table>
+<thead>
+<tr>
+<th>Need</th>
+<th>Call in your application</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stop at the first failure for one tag</td>
+<td><code>check.ProcessStruct(&amp;order)</code></td>
+</tr>
+<tr>
+<td>Report independent failures for one tag</td>
+<td><code>check.ProcessStructAll(&amp;order)</code></td>
+</tr>
+<tr>
+<td>Apply two tag keys in order on each field</td>
+<td><code>tagex.ProcessStruct(&amp;order, clean, check)</code></td>
+</tr>
+<tr>
+<td>Apply both keys and collect field failures</td>
+<td><code>tagex.ProcessStructAll(&amp;order, clean, check)</code></td>
+</tr>
+</tbody>
+</table>
+<p>The package functions process all selected keys on one field before
+moving to the next. Passing the same registry pointer twice has the
+same effect as passing it once. Two distinct registries with the same
+key both run. Passing no registries still runs the root hooks and walks
+the structure.</p>
+<p><code>ProcessStructAll</code> continues after field errors. The failing chain
+stops, but later tags and fields can still change values. A structural
+failure ends the walk immediately. Neither call rolls back completed
+writes. See <a href="/projects/tagex/architecture.html#mutation-and-recovery">mutation and recovery</a>.</p>
+<h2 id="use-individual-parts-of-tagex">Use individual parts of Tagex</h2>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>API</th>
+<th>Contract</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fill parameters from a map</td>
+<td><code>ProcessParams(data any, args map[string]string) error</code></td>
+<td>Pass a pointer to a struct with exported <code>param</code> fields. Returns parameter errors directly.</td>
+</tr>
+<tr>
+<td>Convert a primitive value</td>
+<td><code>DefaultConvert(fieldVal reflect.Value, raw string, param string) error</code></td>
+<td>Writes to a settable destination. The parameter name identifies conversion failures.</td>
+</tr>
+<tr>
+<td>Report a conversion failure</td>
+<td><code>NewConversionError(field reflect.StructField, raw, target string) *ConversionError</code></td>
+<td>Uses the field's <code>param</code> tag as the parameter label.</td>
+</tr>
+<tr>
+<td>Run a hook independently</td>
+<td><a href="/projects/tagex/hooks.html#using-hooks-without-tag-processing"><code>InvokePreProcessor</code>, <code>InvokeSuccessPostProcessor</code> or <code>InvokeFailurePostProcessor</code></a></td>
+<td>Calls only the requested method. An absent method returns <code>nil</code>.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="contracts-by-topic">Contracts by topic</h2>
+<ul>
+<li><a href="/projects/tagex/directives.html">Directives</a> describes the interface, chains, nested fields and collections.</li>
+<li><a href="/projects/tagex/errors.html">Errors</a> shows how to distinguish a rejected value from a configuration failure.</li>
+<li><a href="/projects/tagex/hooks.html">Lifecycle hooks</a> explains when each root callback runs and which error reaches the caller.</li>
+<li><a href="/projects/tagex/parameters.html">Parameters</a> covers defaults, quoting, supported types and custom conversion.</li>
+</ul>
