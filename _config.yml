@@ -22,7 +22,7 @@ feed:
       path: "/projects-feed.xml"
 kramdown:
   input: GFM
-  syntax_highlighter: none
+  syntax_highlighter: rouge
 exclude:
   - README.md
   - vendor
