@@ -1,0 +1,116 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Valex · Programmatic validation"
+intro: "The core valex package lets you check values, compare fields and guard updates with your own Go functions. You can use it without the validator catalog, struct tags or HTTP forms."
+project_nav: "nav-project.html"
+project_id: "valex"
+project_name: "Valex"
+nav_label: "Programmatic validation"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/valex"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/valex"
+---
+<h1 id="programmatic-validation">Programmatic validation</h1>
+<p>The core <code>valex</code> package lets you check values, compare fields and guard
+updates with your own Go functions. You can use it without the validator
+catalog, struct tags or HTTP forms.</p>
+<h2 id="introduction">Introduction</h2>
+<p>Some rules describe a relationship. A booking can start and end on
+valid dates and still finish before it starts. Giving a validator the
+whole booking lets it compare both values in a single call.</p>
+<p>A validator can accept any Go type <code>T</code>. The following reference
+fragments use the interface from <code>valex</code>. See the <a href="/projects/valex/quick-start.html">Quickstart</a>
+for a complete program with imports.</p>
+<pre><code class="language-go">type Validator[T any] interface {
+	Validate(val T) error
+}
+</code></pre>
+<p>Return <code>nil</code> to accept the value. Return an error to explain why it
+failed. No registration is needed.</p>
+<h2 id="validatorfunc">ValidatorFunc</h2>
+<p><code>ValidatorFunc[T]</code> adapts a plain function to <code>Validator[T]</code>, so you don't need a
+named type for a one-off rule.</p>
+<pre><code class="language-go">nonEmpty := valex.ValidatorFunc[string](func(s string) error {
+	if s == &quot;&quot; {
+		return errors.New(&quot;must not be empty&quot;)
+	}
+	return nil
+})
+
+err := nonEmpty.Validate(&quot;&quot;) // &quot;must not be empty&quot;
+</code></pre>
+<h2 id="validate-a-whole-struct">Validate a whole struct</h2>
+<p>Here the booking must occupy a positive interval. <code>After</code> rejects
+equal times as well as a reversed interval.</p>
+<pre><code class="language-go">type Booking struct {
+	Start time.Time
+	End   time.Time
+}
+
+check := valex.ValidatorFunc[Booking](func(b Booking) error {
+	if !b.End.After(b.Start) {
+		return errors.New(&quot;end must be after start&quot;)
+	}
+	return nil
+})
+</code></pre>
+<p>Call <code>check.Validate(booking)</code> before saving the record. The
+<a href="/projects/valex/cookbook.html#keep-the-last-valid-value">booking recipe</a> uses whole hours
+to demonstrate the same rule when an existing record changes.</p>
+<h2 id="validatedvalue">ValidatedValue</h2>
+<p>Use <code>ValidatedValue[T]</code> when a rejected update must leave the last
+accepted value available. The <a href="/projects/valex/quick-start.html">Quickstart</a>
+checks the error from each call to <code>Set</code>.</p>
+<pre><code class="language-go">positive := valex.ValidatorFunc[int](func(n int) error {
+	if n &lt;= 0 {
+		return errors.New(&quot;must be positive&quot;)
+	}
+	return nil
+})
+v := valex.ValidatedValue[int]{Validator: positive}
+</code></pre>
+<p>After <code>v.Set(42)</code> succeeds, <code>v.Set(-1)</code> returns the rule's error and
+<code>v.Get()</code> still returns 42. A missing validator causes <code>Set</code> to return
+<code>valex.ErrNoValidator</code>. Before the first successful assignment, <code>Get</code>
+returns the zero value of <code>T</code>, which may itself fail your rule.
+<code>String</code> formats the stored value with <code>%v</code>.</p>
+<p>Assignment follows Go's usual copying rules. If the stored value contains
+a slice, map or pointer, another reference can change its contents
+without calling <code>Set</code>. Copy shared data when you need independent values.
+Synchronize concurrent reads and writes yourself.</p>
+<p>The stored field is private. JSON can't restore it or reconstruct the
+validator. Decode into a plain value, then call <code>Set</code> to check it.</p>
+<h2 id="mustvalidate">MustValidate</h2>
+<p><code>MustValidate</code> returns the value on success and panics on failure.
+Reserve it for invariants such as a fixed port in a test fixture.
+For user input, call <code>Validate</code> and handle the error.</p>
+<pre><code class="language-go">inRange := valex.ValidatorFunc[int](func(port int) error {
+	if port &lt; 1 || port &gt; 65535 {
+		return errors.New(&quot;port outside 1 through 65535&quot;)
+	}
+	return nil
+})
+port := valex.MustValidate(8080, inRange) // returns 8080, or panics
+</code></pre>
+<h2 id="ready-made-validators">Ready-made validators</h2>
+<p>If you prefer an existing check, import the optional
+<code>github.com/tedla-brandsema/valex/validators</code> package. The
+<a href="/projects/valex/validating-records.html#programmatic-validation">signup example</a> uses
+three of its rules without tags.</p>
+<p>You can call every built-in <a href="/projects/valex/struct-tags.html#the-catalog">catalog rule</a>
+directly. Set its fields in Go. Use a pointer when passing a rule as a
+<code>valex.Validator[T]</code> because its <code>Validate</code> method has a pointer receiver.</p>
+<p><code>valex/validators</code> also provides three generic validators for direct use.</p>
+<ul>
+<li><code>CmpRangeValidator[T cmp.Ordered]</code> checks the inclusive <code>[Min, Max]</code> range for any ordered type.</li>
+<li><code>NonZeroValidator[T]</code> rejects the zero value of its type.</li>
+<li><code>CompositeValidator[T cmp.Ordered]</code> runs several validators in order, returning the first failure.</li>
+</ul>
+<pre><code class="language-go">ageOK := validators.CmpRangeValidator[int]{Min: 0, Max: 120}
+err := ageOK.Validate(200) // out of range
+</code></pre>
+<p>For a working combination of generic and catalog rules, see the
+<a href="/projects/valex/cookbook.html#combine-checks-in-go">composition recipe</a>.</p>

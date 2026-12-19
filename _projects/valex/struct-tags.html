@@ -1,0 +1,498 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Valex · Struct-tag validation"
+intro: "Valex's optional tag integration lets you keep rules next to the fields they govern. Call ValidateStruct or ValidateStructAll to run them."
+project_nav: "nav-project.html"
+project_id: "valex"
+project_name: "Valex"
+nav_label: "Struct-tag validation"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/valex"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/valex"
+---
+<h1 id="struct-tag-validation">Struct-tag validation</h1>
+<p>Valex's optional tag integration lets you keep rules next to the fields
+they govern. Call <code>ValidateStruct</code> or <code>ValidateStructAll</code> to run them.</p>
+<h2 id="introduction">Introduction</h2>
+<p>When several callers accept the same record, listing checks in each caller
+makes it easy to miss one. A <code>val</code> tag names a rule on the field itself.
+A registry connects that name to the Go implementation. Each caller
+can now validate the record in one call.</p>
+<p>The <a href="/projects/valex/validating-records.html#tag-based-validation">tagged signup program</a>
+uses the optional validator catalog. You can also <a href="/projects/valex/cookbook.html#add-a-rule-for-pairs-of-seats">write your own
+directive</a> without that package.
+If you can't edit the type or need to compare fields, you can
+<a href="/projects/valex/programmatic.html#validate-a-whole-struct">validate the whole record in Go</a>.</p>
+<pre><code class="language-go">type User struct {
+	Name  string `val:&quot;min,size=3&quot;`
+	Email string `val:&quot;email&quot;`
+	Age   int    `val:&quot;rangeint,min=0,max=120&quot;`
+}
+</code></pre>
+<p>After <a href="#registering-directives">registration</a>, pass a non-nil pointer
+to a struct to <code>valex.ValidateStruct(&amp;user)</code>. It checks tagged fields,
+including those in nested structs, and returns <code>nil</code> or the first
+<a href="/projects/valex/errors.html">error</a>. Use <code>ValidateStructAll</code> to collect failures across
+fields.</p>
+<h2 id="the-tag-grammar">The tag grammar</h2>
+<pre><code class="language-text">val:&quot;&lt;directive&gt;,&lt;arg&gt;=&lt;value&gt;,&lt;arg&gt;=&lt;value&gt;&quot;
+</code></pre>
+<p>Start with the directive name. Supply any parameters as comma-separated
+<code>key=value</code> pairs. For example, <code>rangeint,min=0,max=120</code> configures the
+inclusive integer range. For a list, separate items with pipes as in
+<code>val:&quot;oneof,values=draft|sent|paid&quot;</code>.</p>
+<h2 id="chaining-directives">Chaining directives</h2>
+<p>Separate operations with <code>;</code>. Each one sees the result of the previous
+one. With <code>alphanum</code> and <code>min</code> registered, this field must contain only
+ASCII letters or digits and be at least three bytes long.</p>
+<pre><code class="language-go">type Login struct {
+	User string `val:&quot;alphanum;min,size=3&quot;`
+}
+</code></pre>
+<p>The first failure stops the chain, including during <code>ValidateStructAll</code>.
+Empty segments are skipped. Each segment receives its own shallow copy
+of the registered directive for parameter binding. References inside
+that copy can still point to shared data.</p>
+<p>Order also determines which value you test. A custom <code>trim</code> directive
+can write back a shorter string. With <code>trim;min,size=3</code> a padded
+two-letter name fails. With <code>min,size=3;trim</code> the spaces can make it
+pass. <a href="/projects/valex/cookbook.html#normalize-a-username">Try changing the order</a>.</p>
+<p>Neither mode rolls back a write if a later check fails. For an
+all-or-nothing update, validate an independent copy and keep it only
+after success. Copy any shared slices, maps or pointed-to data that
+your directives can change.</p>
+<h2 id="quoting-parameter-values">Quoting parameter values</h2>
+<p>The first <code>=</code> separates a key from its value. Later equals signs can
+remain in the value. To include a comma, a semicolon or significant
+outer whitespace, enclose the value in single quotes. Double an interior
+single quote to keep it. A quoted empty string such as <code>sep=''</code>
+supplies an explicit empty value.</p>
+<pre><code class="language-go">type Rule struct {
+	Code string `val:&quot;regex,pattern='^[a-z]{1,3}$'&quot;`
+}
+</code></pre>
+<p>Register <code>RegexValidator</code> for this example. The quotes keep the comma
+inside the regular expression. The anchors
+require the whole code to match. To pass a backslash to the regular expression,
+double it in the Go tag (<code>pattern='^\\d{1,3}$'</code>). Go unquotes the tag
+before Valex reads it.</p>
+<h2 id="registering-directives">Registering directives</h2>
+<p>Importing <code>validators</code> leaves the registry empty. Register the three
+rules for <code>User</code> once before validating the first record.</p>
+<pre><code class="language-go">func init() {
+	valex.MustRegisterDirective(&amp;validators.MinLengthValidator{})
+	valex.MustRegisterDirective(&amp;validators.EmailValidator{})
+	valex.MustRegisterDirective(&amp;validators.IntRangeValidator{})
+}
+</code></pre>
+<p>Go infers the field type from each directive. <code>MustRegisterDirective</code>
+panics for a blank name (<code>*valex.EmptyDirectiveNameError</code>) or a name
+already registered (<code>*valex.DuplicateDirectiveError</code>). Use
+<code>RegisterDirective</code> to receive the error and handle it yourself.</p>
+<h2 id="the-catalog">The catalog</h2>
+<p>Look up the Go field type, then find the directive name. The <strong>Registers</strong>
+column gives the type from <code>valex/validators</code>. Register a pointer to that
+type and supply the parameters on the field. For <a href="/projects/valex/programmatic.html#ready-made-validators">direct calls</a>,
+set the validator's fields in Go and call <code>Validate</code> without registration.</p>
+<p><strong>URL version difference.</strong> On v0.3.0 the <code>url</code> rule uses
+<code>url.ParseRequestURI</code> and accepts paths such as <code>/help</code>. The
+<a href="https://github.com/tedla-brandsema/valex/blob/main/CHANGELOG.md#unreleased">checkout</a> also requires an absolute URL.
+<code>https://example.com/help</code> passes both. If you require a particular
+scheme or host, check it separately.</p>
+<h3 id="int">int</h3>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Registers</th>
+<th>Params</th>
+<th>Checks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rangeint</code></td>
+<td><code>IntRangeValidator</code></td>
+<td><code>min</code>, <code>max</code></td>
+<td>inclusive range</td>
+</tr>
+<tr>
+<td><code>minint</code></td>
+<td><code>MinIntValidator</code></td>
+<td><code>min</code></td>
+<td><code>value &gt;= min</code></td>
+</tr>
+<tr>
+<td><code>maxint</code></td>
+<td><code>MaxIntValidator</code></td>
+<td><code>max</code></td>
+<td><code>value &lt;= max</code></td>
+</tr>
+<tr>
+<td><code>posint</code></td>
+<td><code>NonNegativeIntValidator</code></td>
+<td>None</td>
+<td>non-negative</td>
+</tr>
+<tr>
+<td><code>negint</code></td>
+<td><code>NonPositiveIntValidator</code></td>
+<td>None</td>
+<td>non-positive</td>
+</tr>
+<tr>
+<td><code>!zeroint</code></td>
+<td><code>NonZeroIntValidator</code></td>
+<td>None</td>
+<td>not zero</td>
+</tr>
+<tr>
+<td><code>oneofint</code></td>
+<td><code>OneOfIntValidator</code></td>
+<td><code>values</code></td>
+<td>one of a pipe-separated list</td>
+</tr>
+</tbody>
+</table>
+<h3 id="float64">float64</h3>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Registers</th>
+<th>Params</th>
+<th>Checks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rangefloat</code></td>
+<td><code>Float64RangeValidator</code></td>
+<td><code>min</code>, <code>max</code></td>
+<td>inclusive range</td>
+</tr>
+<tr>
+<td><code>minfloat</code></td>
+<td><code>MinFloat64Validator</code></td>
+<td><code>min</code></td>
+<td><code>value &gt;= min</code></td>
+</tr>
+<tr>
+<td><code>maxfloat</code></td>
+<td><code>MaxFloat64Validator</code></td>
+<td><code>max</code></td>
+<td><code>value &lt;= max</code></td>
+</tr>
+<tr>
+<td><code>posfloat</code></td>
+<td><code>NonNegativeFloat64Validator</code></td>
+<td>None</td>
+<td>non-negative</td>
+</tr>
+<tr>
+<td><code>negfloat</code></td>
+<td><code>NonPositiveFloat64Validator</code></td>
+<td>None</td>
+<td>non-positive</td>
+</tr>
+<tr>
+<td><code>!zerofloat</code></td>
+<td><code>NonZeroFloat64Validator</code></td>
+<td>None</td>
+<td>not zero</td>
+</tr>
+<tr>
+<td><code>oneoffloat</code></td>
+<td><code>OneOfFloat64Validator</code></td>
+<td><code>values</code></td>
+<td>one of a pipe-separated list</td>
+</tr>
+</tbody>
+</table>
+<h3 id="string">string</h3>
+<p>The <code>min</code>, <code>max</code> and <code>len</code> rules use the byte length of a Go string.
+For example, <code>Zoë</code> has three Unicode code points and four UTF-8 bytes.
+Use a custom directive for a limit on code points.</p>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Registers</th>
+<th>Params</th>
+<th>Checks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>url</code></td>
+<td><code>UrlValidator</code></td>
+<td>None</td>
+<td>request URI on v0.3.0, absolute URL in this checkout</td>
+</tr>
+<tr>
+<td><code>email</code></td>
+<td><code>EmailValidator</code></td>
+<td>None</td>
+<td>address accepted by <code>mail.ParseAddress</code></td>
+</tr>
+<tr>
+<td><code>!empty</code></td>
+<td><code>NonEmptyStringValidator</code></td>
+<td>None</td>
+<td>non-empty</td>
+</tr>
+<tr>
+<td><code>min</code></td>
+<td><code>MinLengthValidator</code></td>
+<td><code>size</code></td>
+<td><code>length &gt;= size</code></td>
+</tr>
+<tr>
+<td><code>max</code></td>
+<td><code>MaxLengthValidator</code></td>
+<td><code>size</code></td>
+<td><code>length &lt;= size</code></td>
+</tr>
+<tr>
+<td><code>len</code></td>
+<td><code>LengthRangeValidator</code></td>
+<td><code>min</code>, <code>max</code></td>
+<td>length within <code>[min, max]</code></td>
+</tr>
+<tr>
+<td><code>regex</code></td>
+<td><code>RegexValidator</code></td>
+<td><code>pattern</code></td>
+<td>matches regular expression</td>
+</tr>
+<tr>
+<td><code>prefix</code></td>
+<td><code>PrefixValidator</code></td>
+<td><code>value</code></td>
+<td>has prefix</td>
+</tr>
+<tr>
+<td><code>suffix</code></td>
+<td><code>SuffixValidator</code></td>
+<td><code>value</code></td>
+<td>has suffix</td>
+</tr>
+<tr>
+<td><code>contains</code></td>
+<td><code>ContainsValidator</code></td>
+<td><code>value</code></td>
+<td>contains substring</td>
+</tr>
+<tr>
+<td><code>oneof</code></td>
+<td><code>OneOfStringValidator</code></td>
+<td><code>values</code></td>
+<td>one of a pipe-separated list</td>
+</tr>
+<tr>
+<td><code>alphanum</code></td>
+<td><code>AlphaNumericValidator</code></td>
+<td>None</td>
+<td>one or more ASCII letters or digits</td>
+</tr>
+<tr>
+<td><code>mac</code></td>
+<td><code>MACAddressValidator</code></td>
+<td>None</td>
+<td>valid MAC address</td>
+</tr>
+<tr>
+<td><code>ip</code></td>
+<td><code>IpValidator</code></td>
+<td>None</td>
+<td>valid IP address</td>
+</tr>
+<tr>
+<td><code>ipv4</code></td>
+<td><code>IPv4Validator</code></td>
+<td>None</td>
+<td>valid IPv4 address</td>
+</tr>
+<tr>
+<td><code>ipv6</code></td>
+<td><code>IPv6Validator</code></td>
+<td>None</td>
+<td>valid IPv6 address</td>
+</tr>
+<tr>
+<td><code>hostname</code></td>
+<td><code>HostnameValidator</code></td>
+<td>None</td>
+<td>valid hostname</td>
+</tr>
+<tr>
+<td><code>cidr</code></td>
+<td><code>IPCIDRValidator</code></td>
+<td>None</td>
+<td>valid CIDR notation</td>
+</tr>
+<tr>
+<td><code>uuid</code></td>
+<td><code>UUIDValidator</code></td>
+<td><code>version</code> (<code>4</code>)</td>
+<td>UUID with required variant and matching version (default 4)</td>
+</tr>
+<tr>
+<td><code>base64</code></td>
+<td><code>Base64Validator</code></td>
+<td>None</td>
+<td>nonempty standard Base64 with or without padding</td>
+</tr>
+<tr>
+<td><code>hex</code></td>
+<td><code>HexValidator</code></td>
+<td>None</td>
+<td>valid hex (optional <code>0x</code>)</td>
+</tr>
+<tr>
+<td><code>xml</code></td>
+<td><code>XMLValidator</code></td>
+<td>None</td>
+<td>XML decoder reads at least one element without errors</td>
+</tr>
+<tr>
+<td><code>json</code></td>
+<td><code>JSONValidator</code></td>
+<td>None</td>
+<td>valid JSON</td>
+</tr>
+<tr>
+<td><code>time</code></td>
+<td><code>TimeValidator</code></td>
+<td><code>format</code> (<code>RFC3339</code>)</td>
+<td>valid time for the layout</td>
+</tr>
+</tbody>
+</table>
+<h3 id="timetime-timeduration-netip-urlurl">time.Time, time.Duration, net.IP, url.URL</h3>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Registers</th>
+<th>Params</th>
+<th>Checks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>!zerotime</code></td>
+<td><code>NonZeroTimeValidator</code></td>
+<td>None</td>
+<td>time is not zero</td>
+</tr>
+<tr>
+<td><code>beforetime</code></td>
+<td><code>TimeBeforeValidator</code></td>
+<td><code>before</code></td>
+<td>before the given RFC3339 time</td>
+</tr>
+<tr>
+<td><code>aftertime</code></td>
+<td><code>TimeAfterValidator</code></td>
+<td><code>after</code></td>
+<td>after the given RFC3339 time</td>
+</tr>
+<tr>
+<td><code>betweentime</code></td>
+<td><code>TimeBetweenValidator</code></td>
+<td><code>start</code>, <code>end</code></td>
+<td>within <code>[start, end]</code> (RFC3339)</td>
+</tr>
+<tr>
+<td><code>posduration</code></td>
+<td><code>PositiveDurationValidator</code></td>
+<td>None</td>
+<td>duration is positive</td>
+</tr>
+<tr>
+<td><code>!zeroduration</code></td>
+<td><code>NonZeroDurationValidator</code></td>
+<td>None</td>
+<td>duration is not zero</td>
+</tr>
+<tr>
+<td><code>!zeroip</code></td>
+<td><code>NonZeroIPValidator</code></td>
+<td>None</td>
+<td>IP is not zero/unspecified</td>
+</tr>
+<tr>
+<td><code>iprange</code></td>
+<td><code>IPRangeValidator</code></td>
+<td><code>start</code>, <code>end</code></td>
+<td>IP within <code>[start, end]</code></td>
+</tr>
+<tr>
+<td><code>!zerourl</code></td>
+<td><code>NonZeroURLValidator</code></td>
+<td>None</td>
+<td>URL is not the zero value</td>
+</tr>
+</tbody>
+</table>
+<h2 id="custom-directives">Custom directives</h2>
+<p>Implement <code>tagex.Directive[T]</code> for the field type <code>T</code>. This fragment
+defines the <a href="/projects/valex/cookbook.html#add-a-rule-for-pairs-of-seats">seat pairing rule</a>
+for integers.</p>
+<pre><code class="language-go">type EvenDirective struct{}
+
+func (*EvenDirective) Name() string              { return &quot;even&quot; }
+func (*EvenDirective) Mode() tagex.DirectiveMode { return tagex.EvalMode }
+func (*EvenDirective) Handle(n int) (int, error) {
+	if n%2 != 0 {
+		return n, fmt.Errorf(&quot;value %d is not even&quot;, n)
+	}
+	return n, nil
+}
+
+func init() {
+	valex.MustRegisterDirective(&amp;EvenDirective{})
+}
+</code></pre>
+<ul>
+<li><code>Name()</code> is the tag name (<code>val:&quot;even&quot;</code>).</li>
+<li><code>Mode()</code> is <code>tagex.EvalMode</code> to validate, or <code>tagex.MutMode</code> to write <code>Handle</code>'s
+return value back to the field (normalization).</li>
+<li>Parameters are declared by tagging the directive's own fields with <code>param</code>
+(a <code>Size int</code> field tagged <code>param:&quot;size&quot;</code>), which Tagex fills from the tag
+args before <code>Handle</code> runs.</li>
+</ul>
+<p>For mutation, parameters, and conversion details, see the
+<a href="https://github.com/tedla-brandsema/tagex/blob/v0.5.0/docs/directives.md">tagex directive</a>
+and <a href="https://github.com/tedla-brandsema/tagex/blob/v0.5.0/docs/parameters.md">parameter</a>
+guides.</p>
+<h2 id="multiple-tags-in-one-pass">Multiple tags in one pass</h2>
+<p><code>ValidateStruct</code> accepts extra <code>*tagex.Tag</code> values to process alongside <code>val</code> in
+a single walk. On each field the supplied tags precede the registry’s <code>val</code> tag.</p>
+<pre><code class="language-go">err := valex.ValidateStruct(&amp;data, otherTag)
+</code></pre>
+<h2 id="concurrency">Concurrency</h2>
+<p>Registration and validation are safe for concurrent use. Register
+at startup so each caller sees the intended set of rules. Give each
+call its own record if directives can mutate it. Protect any mutable
+state your custom directives share.</p>
+<h2 id="registries">Registries</h2>
+<p>Package-level calls share the process default. For a library or a test
+that needs independent rules, create an empty registry with <code>NewRegistry</code>.
+Register each directive with <code>RegisterDirectiveTo</code> or
+<code>MustRegisterDirectiveTo</code> and call validation on that registry.</p>
+<pre><code class="language-go">reg := valex.NewRegistry()
+valex.MustRegisterDirectiveTo(reg, &amp;validators.EmailValidator{})
+contact := struct {
+	Email string `val:&quot;email&quot;`
+}{Email: &quot;ada@example.com&quot;}
+err := reg.ValidateStruct(&amp;contact)
+</code></pre>
+<p>A private registry doesn't inherit the default's rules. The same
+name can have different implementations in different registries.
+<a href="/projects/valex/cookbook.html#isolate-a-rule-set">Run two registries side by side</a>
+or pass one to <a href="/projects/valex/forms.html#validate">forms.ValidateWith</a>.</p>

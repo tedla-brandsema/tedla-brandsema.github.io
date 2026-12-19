@@ -1,0 +1,201 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Valex · API reference"
+intro: "Use the core valex package to check Go values and guard updates. The validator catalog, tag integration and HTTP forms are opt-in."
+project_nav: "nav-project.html"
+project_id: "valex"
+project_name: "Valex"
+nav_label: "API reference"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/valex"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/valex"
+---
+<h1 id="api-reference">API reference</h1>
+<p>Use the core <code>valex</code> package to check Go values and guard updates.
+The validator catalog, tag integration and HTTP forms are opt-in.</p>
+<h2 id="which-call-should-i-use">Which call should I use?</h2>
+<table>
+<thead>
+<tr>
+<th>What you want to do</th>
+<th>What you need</th>
+<th>Start with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Check a value or compare fields in a record</td>
+<td>Core only</td>
+<td><a href="/projects/valex/programmatic.html">Validator.Validate</a></td>
+</tr>
+<tr>
+<td>Keep a working setting when an update fails</td>
+<td>Core only</td>
+<td><a href="/projects/valex/programmatic.html#validatedvalue">ValidatedValue.Set</a></td>
+</tr>
+<tr>
+<td>Use an existing rule directly in Go</td>
+<td>Optional <code>validators</code> package</td>
+<td><a href="#ready-made-validators">Ready-made validators</a></td>
+</tr>
+<tr>
+<td>Find rules declared on fields</td>
+<td>Optional tag API in <code>valex</code></td>
+<td><a href="/projects/valex/struct-tags.html">ValidateStruct</a></td>
+</tr>
+<tr>
+<td>Collect failures across tagged fields</td>
+<td>Optional tag API in <code>valex</code></td>
+<td><a href="/projects/valex/errors.html#collecting-every-field-error">ValidateStructAll</a></td>
+</tr>
+<tr>
+<td>Convert form strings before calling my own rule</td>
+<td>Optional <code>forms</code> package</td>
+<td><a href="/projects/valex/forms.html#binding-without-an-http-handler">forms.Bind</a></td>
+</tr>
+<tr>
+<td>Parse a request and check tagged fields</td>
+<td>Forms and tag integration</td>
+<td><a href="/projects/valex/forms.html#validate">forms.Validate or forms.ValidateAll</a></td>
+</tr>
+</tbody>
+</table>
+<p><a href="/projects/valex/quick-start.html#add-valex-to-your-program">Install Valex once</a>. The
+packages share one module. The <a href="/projects/valex/cookbook.html">cookbook</a> supplies complete
+programs. For full type signatures, see the Go documentation for
+<a href="https://pkg.go.dev/github.com/tedla-brandsema/valex@v0.3.0">valex</a>,
+<a href="https://pkg.go.dev/github.com/tedla-brandsema/valex@v0.3.0/validators">validators</a>
+and <a href="https://pkg.go.dev/github.com/tedla-brandsema/valex@v0.3.0/forms">forms</a>.</p>
+<h2 id="values-and-updates">Values and updates</h2>
+<p>Import <code>github.com/tedla-brandsema/valex</code>. <code>T</code> is the Go type being
+checked. A successful check returns <code>nil</code>.
+Direct calls require no registration.</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Contract</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>valex.Validator[T]</code></td>
+<td>Implement <code>Validate(T) error</code> to supply a rule for any Go type.</td>
+</tr>
+<tr>
+<td><code>valex.ValidatorFunc[T]</code></td>
+<td>Adapt a <code>func(T) error</code> to <code>valex.Validator[T]</code>. Calling <code>Validate(value)</code> returns the function's error unchanged.</td>
+</tr>
+<tr>
+<td><code>v.Set(value)</code> on <code>valex.ValidatedValue[T]</code></td>
+<td>Call <code>v.Validator.Validate</code> before assignment. Return <code>valex.ErrNoValidator</code> if the validator is missing. A failed check skips assignment.</td>
+</tr>
+<tr>
+<td><code>v.Get()</code> and <code>v.String()</code></td>
+<td>Read the stored value or its <code>%v</code> rendering. Before the first successful write the value is the zero value of <code>T</code>.</td>
+</tr>
+<tr>
+<td><code>valex.MustValidate(value, rule)</code></td>
+<td>Return the value on success. Panic with the rule's error on failure.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ready-made-validators">Ready-made validators</h2>
+<p>Import <code>github.com/tedla-brandsema/valex/validators</code> to use the optional
+catalog. For example, <code>age := &amp;validators.IntRangeValidator{Min: 0, Max: 120}</code>
+gives you a <code>valex.Validator[int]</code>. Call <code>age.Validate(200)</code> to get a
+range error without registering a directive.</p>
+<p>See <a href="/projects/valex/programmatic.html#ready-made-validators">generic rules and composition</a>
+and the <a href="/projects/valex/struct-tags.html#the-catalog">catalog by field type</a>. The catalog
+lists the Go type and the name to use in tags.</p>
+<h2 id="register-and-apply-field-rules">Register and apply field rules</h2>
+<p>The tag API lives in <code>valex</code>. Use it when you choose to declare
+field rules in struct tags. The <a href="/projects/valex/cookbook.html#add-a-rule-for-pairs-of-seats">custom directive example</a>
+works without the catalog.</p>
+<p>A registry maps directive names to implementations for the <code>val</code> tag.
+The process default and each new <code>reg := valex.NewRegistry()</code> start
+empty. Register a pointer implementing <code>tagex.Directive[T]</code> for the
+field type you intend to check.</p>
+<table>
+<thead>
+<tr>
+<th>Default registry</th>
+<th>Private registry</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>valex.RegisterDirective(d)</code></td>
+<td><code>valex.RegisterDirectiveTo(reg, d)</code></td>
+<td>Return an error for a blank or duplicate name.</td>
+</tr>
+<tr>
+<td><code>valex.MustRegisterDirective(d)</code></td>
+<td><code>valex.MustRegisterDirectiveTo(reg, d)</code></td>
+<td>Panic on registration failure.</td>
+</tr>
+<tr>
+<td><code>valex.ValidateStruct(&amp;in)</code></td>
+<td><code>reg.ValidateStruct(&amp;in)</code></td>
+<td>Return the first failure or <code>nil</code>.</td>
+</tr>
+<tr>
+<td><code>valex.ValidateStructAll(&amp;in)</code></td>
+<td><code>reg.ValidateStructAll(&amp;in)</code></td>
+<td>Return joined failures or <code>nil</code>. A failed chain still stops at the failing directive.</td>
+</tr>
+</tbody>
+</table>
+<p>Pass a non-nil pointer to a struct. Both validation calls accept additional
+<code>*tagex.Tag</code> arguments after it. Those tags run before <code>val</code> on each field.
+<a href="/projects/valex/architecture.html#which-rules-run">Earlier writes remain</a> if a later rule
+fails. Configure a registry once, then use it concurrently with
+<a href="/projects/valex/struct-tags.html#concurrency">independent inputs</a>.</p>
+<h2 id="http-input">HTTP input</h2>
+<p>Import <code>github.com/tedla-brandsema/valex/forms</code> for optional binding.
+<code>Bind</code> uses <code>field</code> tags alone. The combined calls also process <code>val</code> tags.</p>
+<p>Here <code>r</code> is a <code>*http.Request</code> and <code>&amp;in</code> points to a fresh destination
+struct. Binding can modify it even when a call fails.</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>forms.Bind(&amp;in, values)</code></td>
+<td>Bind <code>url.Values</code> using <code>field</code> tags. Return the first binding error. Skip <code>val</code> checks.</td>
+</tr>
+<tr>
+<td><code>forms.Validate(r, &amp;in)</code></td>
+<td>Parse and bind before running <code>val</code>. Stop on the first error.</td>
+</tr>
+<tr>
+<td><code>forms.ValidateAll(r, &amp;in)</code></td>
+<td>Collect binding and validation failures. Validation can see partially bound values.</td>
+</tr>
+<tr>
+<td><code>forms.ValidateWith(r, &amp;in, reg)</code> and <code>forms.ValidateAllWith(r, &amp;in, reg)</code></td>
+<td>Use the supplied registry. A nil registry selects the default.</td>
+</tr>
+<tr>
+<td><code>forms.New(r)</code> and <code>forms.NewWith(r, reg)</code></td>
+<td>Return the parse error on failure. On success, call <code>Validate(&amp;in)</code> or <code>ValidateAll(&amp;in)</code> on the returned <code>*forms.Validator</code> to reuse the parsed request.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="contracts-by-topic">Contracts by topic</h2>
+<ul>
+<li><a href="/projects/valex/programmatic.html">Programmatic validation</a> covers shared rules, guarded assignment and the limits of copying.</li>
+<li><a href="/projects/valex/struct-tags.html">Struct tags</a> covers parameters, chains and custom directives.</li>
+<li><a href="/projects/valex/errors.html">Errors</a> explains how to inspect causes and use <code>valex.FieldErrors(err)</code> for struct paths.</li>
+<li><a href="/projects/valex/forms.html#errors">HTTP forms</a> defines <code>forms.Status(err)</code> and <code>forms.FieldErrors(err)</code>, including binding failures.</li>
+</ul>
+<p>The examples use v0.3.0. Check the notes on <a href="/projects/valex/struct-tags.html#the-catalog">URL validation</a>
+and <a href="/projects/valex/forms.html#the-field-tag">form binding</a> for <a href="https://github.com/tedla-brandsema/valex/blob/main/CHANGELOG.md#unreleased">changes since that release</a>.</p>

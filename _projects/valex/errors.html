@@ -1,0 +1,153 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Valex · Errors"
+intro: "A core validator returns the error your Go code supplies. The optional tag and form integrations add information about where a failure occurred."
+project_nav: "nav-project.html"
+project_id: "valex"
+project_name: "Valex"
+nav_label: "Errors"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/valex"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/valex"
+---
+<h1 id="errors">Errors</h1>
+<p>A core validator returns the error your Go code supplies. The optional
+tag and form integrations add information about where a failure occurred.</p>
+<h2 id="introduction">Introduction</h2>
+<p>With <a href="/projects/valex/programmatic.html">programmatic validation</a>, you decide how to
+describe a rejected value. <code>ValidatorFunc.Validate</code> returns your
+function's error unchanged. <code>ValidatedValue.Set</code> passes that error
+back and keeps the previous value. If you haven't supplied a validator,
+<code>Set</code> returns <code>valex.ErrNoValidator</code>.</p>
+<p>You can handle your own errors with the usual Go tools. If your rule
+returns a sentinel error, check it with <code>errors.Is</code>. The types below
+apply when you opt into field processing.</p>
+<h2 id="tag-and-form-errors">Tag and form errors</h2>
+<p>An email field can fail because the address is malformed or because
+the program never registered its email rule. Asking the person to
+retype the address only helps in the first case.</p>
+<p>For tagged records, <code>errors.As</code> can find a specific error type inside
+a wrapped failure. Use <code>errors.Is</code> for a known sentinel such as
+<code>forms.ErrFieldRequired</code>. The fragments below assume <code>err</code> holds the
+result of the validation call.</p>
+<h2 id="re-exported-types">Re-exported types</h2>
+<p>Valex exposes Tagex error types as aliases. For example, a
+<code>*valex.ConversionError</code> and a <code>*tagex.ConversionError</code> represent the same
+type. You only need the Valex import to identify it.</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ProcessError</code></td>
+<td>Carries the stage, field path, directive, parameter and cause when available</td>
+</tr>
+<tr>
+<td><code>TagError</code></td>
+<td>Identifies the tag whose processing failed</td>
+</tr>
+<tr>
+<td><code>HandleError</code></td>
+<td>The directive's <code>Handle</code> returned an error</td>
+</tr>
+<tr>
+<td><code>HookError</code></td>
+<td>A <code>Before</code>, <code>Success</code> or <code>Failure</code> hook returned an error</td>
+</tr>
+<tr>
+<td><code>InvalidTargetError</code>, <code>NilTagError</code>, <code>MaxDepthError</code></td>
+<td>Invalid target, nil tag or traversal depth exceeded</td>
+</tr>
+<tr>
+<td><code>EmptyDirectiveNameError</code>, <code>DuplicateDirectiveError</code></td>
+<td>A registration used a blank or previously registered name</td>
+</tr>
+<tr>
+<td><code>UnknownDirectiveError</code></td>
+<td>This registry has no directive with the requested name</td>
+</tr>
+<tr>
+<td><code>DirectiveParseError</code>, <code>ParamParseError</code></td>
+<td>Missing directive name or malformed parameter</td>
+</tr>
+<tr>
+<td><code>MissingParamError</code>, <code>ParamConflictError</code></td>
+<td>A required parameter is missing or conflicts with a default</td>
+</tr>
+<tr>
+<td><code>ConversionError</code>, <code>UnsupportedParamTypeError</code></td>
+<td>Converting a directive parameter failed or its type is unsupported</td>
+</tr>
+<tr>
+<td><code>TypeMismatchError</code></td>
+<td>The directive expects a different field type</td>
+</tr>
+<tr>
+<td><code>FieldAccessError</code>, <code>FieldSetError</code></td>
+<td>Reading a field or writing a result failed</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-shape-of-a-validation-failure">The shape of a validation failure</h2>
+<p><code>ValidateStruct</code> wraps a failed <code>val</code> directive in a <code>*TagError</code> (carrying the
+tag key) around a <code>*ProcessError</code> (carrying the field path and directive). The <a href="/projects/valex/validating-records.html#tag-based-validation">tagged signup program</a>
+produces this failure for an age of 200.</p>
+<pre><code class="language-text">tag &quot;val&quot; error: directive processing field &quot;Age&quot; directive &quot;rangeint&quot;: value 200 is out of range [0, 120]
+</code></pre>
+<p>You can record the location without copying submitted values into a log.</p>
+<pre><code class="language-go">var pe *valex.ProcessError
+if errors.As(err, &amp;pe) {
+	log.Printf(&quot;field=%s directive=%s&quot;, pe.FieldPath, pe.Directive)
+}
+</code></pre>
+<p><code>Stage</code> reports which phase failed. Valex re-exports the stage constants
+<code>StageInput</code>, <code>StagePre</code>, <code>StageDirective</code>, <code>StageParam</code>, <code>StagePost</code> and <code>StageStruct</code>.</p>
+<h2 id="distinguishing-a-rejected-value-from-a-wiring-bug">Distinguishing a rejected value from a wiring bug</h2>
+<p>An unknown directive usually means a missing registration or a typo.
+A <code>HandleError</code> tells you the directive ran. Its cause may be a rejected
+value, a misconfigured rule or a failure inside a custom check.</p>
+<pre><code class="language-go">var unknown *valex.UnknownDirectiveError
+var handled *valex.HandleError
+switch {
+case errors.As(err, &amp;unknown):
+	log.Print(&quot;check the directive name and registry&quot;)
+case errors.As(err, &amp;handled):
+	log.Print(&quot;inspect the rule's cause&quot;)
+}
+</code></pre>
+<p>Use feedback you wrote for known failures. Raw errors can include the
+input itself. If a custom rule wraps a sentinel, use <code>errors.Is</code> to
+recognize it. Try <a href="/projects/valex/cookbook.html#isolate-a-rule-set">a missing registration and its repair</a>.</p>
+<h2 id="collecting-every-field-error">Collecting every field error</h2>
+<p><code>ValidateStruct</code> stops at the first failure. <code>ValidateStructAll</code> joins
+failures across fields. A <a href="/projects/valex/struct-tags.html#chaining-directives">chain</a>
+still stops at its first failing directive. Calling <code>errors.As</code> once on
+a joined error finds only the first matching cause.</p>
+<p>For a record like the tagged <code>User</code> in the Quickstart, examine paths in
+the order you want to display them.</p>
+<pre><code class="language-go">if err := valex.ValidateStructAll(&amp;user); err != nil {
+	fields := valex.FieldErrors(err)
+	for _, path := range []string{&quot;Name&quot;, &quot;Email&quot;, &quot;Age&quot;} {
+		if fields[path] != nil {
+			fmt.Println(path, &quot;needs attention&quot;)
+		}
+	}
+}
+</code></pre>
+<p>With <code>Name: &quot;Al&quot;</code>, a valid address and <code>Age: 200</code>, the loop reports both
+<code>Name</code> and <code>Age</code>. The map retains the first validation failure for each
+Go path, including nested paths such as <code>Items[2].SKU</code>. An invalid target
+has no field path. Use the original error to decide whether validation
+succeeded even when the map is empty.</p>
+<h2 id="forms">Forms</h2>
+<p>For a request, pass the combined call's error to <code>forms.FieldErrors</code>.
+It includes conversion and required-field errors from binding. These can
+be missing from <code>valex.FieldErrors</code> alone. See <a href="/projects/valex/forms.html#errors">HTTP status and field
+precedence</a>.</p>

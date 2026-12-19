@@ -1,0 +1,176 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Quickstart"
+intro: "Protect a working setting from an invalid update using a rule you write in Go. The only Valex package you need is valex."
+project_nav: "nav-project.html"
+project_id: "valex"
+project_name: "Valex"
+nav_label: "Quickstart"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/valex"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/valex"
+---
+<h1 id="quickstart">Quickstart</h1>
+<p>Protect a working setting from an invalid update using a rule you write
+in Go. The only Valex package you need is <code>valex</code>.</p>
+<h2 id="introduction">Introduction</h2>
+<p>Suppose a service runs 42 workers to process queued jobs. An operator
+can change that count while the service is running. A count of zero
+would leave the queue unattended, and a negative count makes no sense.
+If the service overwrites its setting before checking the new count,
+it loses the value it needs to keep working.</p>
+<p>You can make the check part of the update itself. Write a function
+that accepts positive counts and give it to Valex. Every time you
+try to store a count, Valex calls your function first. If the function
+returns an error, the previous count stays in place.</p>
+<p>The program below simulates two updates in memory. It starts no workers
+and needs no validator catalog, struct tags or HTTP form handling.</p>
+<h3 id="prerequisites">Prerequisites</h3>
+<p>You'll need a plain-text editor, <a href="https://go.dev/doc/install">Go 1.22 or newer</a>
+and internet access to download the library. It helps to recognize a
+Go function. The examples run locally on Windows, macOS
+and Linux. You can start without a copy of the Valex repository.</p>
+<h4 id="prepare-a-working-folder">Prepare a working folder</h4>
+<ol>
+<li>
+<p>Create an empty folder called <code>valex-demo</code> in your file manager. For
+a cookbook example, choose a fresh folder for that example instead.</p>
+</li>
+<li>
+<p>Open a terminal in the folder using the instructions for your system.</p>
+<ul>
+<li><strong>Windows</strong>. Open the folder in File Explorer. Click the address
+bar, type <code>powershell</code> and press Enter.</li>
+<li><strong>macOS</strong>. Press Command-Space, type <code>Terminal</code> and press Return.
+Type <code>cd</code> followed by a space. Drag the folder from Finder into
+Terminal and press Return.</li>
+<li><strong>Linux</strong>. Open the folder in your file manager. Right-click the
+background and choose <strong>Open in Terminal</strong>. If that option is
+missing, open Terminal, type <code>cd</code> and a space, drag in the folder
+and press Enter.</li>
+</ul>
+</li>
+<li>
+<p>Run each line below in that terminal.</p>
+</li>
+</ol>
+<pre><code class="language-sh">pwd
+ls
+go version
+</code></pre>
+<p>Check that <code>pwd</code> ends in your new folder's name and <code>ls</code> shows no
+files. If you see an existing project, open the new folder again before
+continuing. If <code>go</code> is missing or the version is older than <code>go1.22</code>,
+<a href="https://go.dev/doc/install">install Go</a>, reopen the terminal in this
+folder and repeat the checks.</p>
+<h4 id="add-valex-to-your-program">Add Valex to your program</h4>
+<p><strong>Step 1.</strong> Create a Go module to record the dependencies for your example.
+Then add the published library.</p>
+<pre><code class="language-sh">go mod init example.com/valex-demo
+go get github.com/tedla-brandsema/valex@v0.3.0
+ls
+</code></pre>
+<p><strong>Step 2.</strong> Check for <code>go.mod</code> and <code>go.sum</code>. If the download fails,
+check your connection and repeat just the <code>go get</code> command.</p>
+<p>Go also downloads Tagex because the root package includes optional
+support for struct tags. You can leave it unused. The program below
+doesn't import Tagex or register any rules.</p>
+<p>If you came here from another guide, return to it now. Otherwise run the remaining commands from this folder.</p>
+<h2 id="programmatic-validation">Programmatic validation</h2>
+<p>The function <code>positive</code> returns <code>nil</code> to accept a count or an error to
+reject it. <code>valex.ValidatorFunc[int]</code> lets you use that function anywhere
+Valex expects a rule for integers. Here, <code>valex.ValidatedValue[int]</code>
+uses it to decide whether <code>Set</code> may replace the stored count.</p>
+<h3 id="run-the-example">Run the example</h3>
+<p><strong>Step 1.</strong> Right-click <a href="https://raw.githubusercontent.com/tedla-brandsema/valex/fd20f65b24dda8318eb92904a502d3724b5f843a/examples/programmatic/main.go">main.go on GitHub</a>
+and choose <strong>Save Link As</strong>, or copy the complete program below into
+your editor. Save it as <code>main.go</code> beside <code>go.mod</code>.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">// Programmatic validates values in code with ValidatorFunc and ValidatedValue,
+// without any struct tags.
+package main
+
+import (
+	&quot;errors&quot;
+	&quot;fmt&quot;
+
+	&quot;github.com/tedla-brandsema/valex&quot;
+)
+
+func main() {
+	// A validator from a plain function: a nil return means valid.
+	positive := valex.ValidatorFunc[int](func(n int) error {
+		if n &lt;= 0 {
+			return errors.New(&quot;must be positive&quot;)
+		}
+		return nil
+	})
+
+	// ValidatedValue only stores values that pass, leaving the previous value
+	// in place on failure.
+	v := valex.ValidatedValue[int]{Validator: positive}
+
+	if err := v.Set(42); err != nil {
+		fmt.Println(&quot;rejected 42:&quot;, err)
+	} else {
+		fmt.Println(&quot;stored:&quot;, v.Get())
+	}
+
+	if err := v.Set(-1); err != nil {
+		fmt.Println(&quot;rejected -1:&quot;, err)
+	}
+	fmt.Println(&quot;still:&quot;, v.Get())
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<p><strong>Step 2.</strong> In the folder containing <code>go.mod</code>, verify the filename and
+run the program.</p>
+<pre><code class="language-sh">ls
+go run main.go
+</code></pre>
+<p>If Go can't find the file, check <code>pwd</code> and <code>ls</code>. Move the file beside
+<code>go.mod</code> if it landed in Downloads. Rename <code>main.go.txt</code> to <code>main.go</code>
+if your editor added an extension.</p>
+<p>You should see three lines.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-text">stored: 42
+rejected -1: must be positive
+still: 42
+</code></pre>
+<!-- raw HTML omitted -->
+<p>The first call to <code>Set</code> stores 42. The second returns the error from
+<code>positive</code>. The last line is the important one. The program reads
+the count back with <code>Get</code> after the failed update, and the setting
+is still 42.</p>
+<h2 id="predict-the-result">Predict the result</h2>
+<p>Suppose the service needs at least two workers so one can keep processing
+jobs while the other waits for a response. What should happen when an
+operator requests just one?</p>
+<ol>
+<li>In <code>main.go</code>, change <code>v.Set(-1)</code> to <code>v.Set(1)</code> and change the message
+<code>&quot;rejected -1:&quot;</code> to <code>&quot;rejected 1:&quot;</code>. Save and run <code>go run main.go</code>.
+The current rule accepts 1. The rejection line disappears and the
+last line reads <code>still: 1</code>.</li>
+<li>Change <code>n &lt;= 0</code> to <code>n &lt; 2</code> and <code>&quot;must be positive&quot;</code> to
+<code>&quot;need at least two workers&quot;</code>. Save and run <code>go run main.go</code> again.</li>
+</ol>
+<pre><code class="language-text">stored: 42
+rejected 1: need at least two workers
+still: 42
+</code></pre>
+<p>You changed the policy in one place. Both updates now use it. If the
+last line still shows 1, check the condition in <code>positive</code> and make
+sure you saved the file before running it again.</p>
+<p>When you're finished, you can remove the demo folder and its files.
+Go keeps downloaded modules in its usual cache for reuse.</p>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>The core API works for whole records too. <a href="/projects/valex/cookbook.html#keep-the-last-valid-value">Protect a booking</a>
+with a rule that compares two fields. If you only need a check, call
+<a href="/projects/valex/programmatic.html#validatorfunc">Validate</a> directly without storing a value.</p>
+<h3 id="tag-based-validation">Tag-based validation</h3>
+<p>Curious about the optional features? <a href="/projects/valex/validating-records.html">Compare two signup programs</a>.
+One calls ready-made validators directly in Go. The other uses struct
+tags to apply the same checks to fields.</p>

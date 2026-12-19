@@ -1,0 +1,151 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Valex · Architecture"
+intro: "The programmatic API is the foundation of Valex. You can use it alone, then opt into ready-made validators, struct tags or HTTP form handling where each helps."
+project_nav: "nav-project.html"
+project_id: "valex"
+project_name: "Valex"
+nav_label: "Architecture"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/valex"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/valex"
+---
+<h1 id="valex-architecture">Valex architecture</h1>
+<p>The programmatic API is the foundation of Valex. You can use it alone,
+then opt into ready-made validators, struct tags or HTTP form handling
+where each helps.</p>
+<h2 id="introduction">Introduction</h2>
+<p>A rule that compares the start and end of a booking needs both times.
+It doesn't need to know whether the change came from a web form, a file
+or another Go function. Keeping the rule independent of its input source
+lets every caller enforce the same policy.</p>
+<p>Valex expresses that separation through a small interface. Your code
+provides a rule, and the caller decides when to check a value and what
+to do if the check fails.</p>
+<h2 id="how-rules-run">How rules run</h2>
+<h3 id="programmatic-validation">Programmatic validation</h3>
+<p>The <a href="https://github.com/tedla-brandsema/valex/blob/main/validator.go">core interface</a> has one method, <code>Validate(T) error</code>.
+You choose <code>T</code>. It can be a single value or a complete record.
+<code>ValidatorFunc[T]</code> adapts an ordinary Go function to this interface.
+Call <code>Validate</code> to check a value without storing it, or pass the same
+rule to <code>ValidatedValue[T]</code> to guard updates.</p>
+<p>Follow a proposed change through the <a href="/projects/valex/cookbook.html#keep-the-last-valid-value">booking example</a>.</p>
+<ol>
+<li>The caller passes a booking from 09:00 to 11:00 to <code>Set</code>. The rule
+returns <code>nil</code>, so Valex stores the booking.</li>
+<li>The caller proposes 14:00 to 13:00. <code>Set</code> passes the complete proposal
+to the same rule. The rule returns an error because the end precedes
+the start.</li>
+<li><code>Set</code> returns the error before assignment. <code>Get</code> still returns the
+original 09:00 to 11:00 booking.</li>
+</ol>
+<p>That is the entire call path. The rule runs without field traversal,
+registration or request parsing.</p>
+<h3 id="ready-made-validators">Ready-made validators</h3>
+<p>The optional <a href="https://github.com/tedla-brandsema/valex/blob/main/validators/validators.go">validators package</a> supplies
+implementations of the same interface. You can replace a hand-written
+integer check with <code>IntRangeValidator</code>, pass it to <code>ValidatedValue[int]</code>
+or <a href="/projects/valex/cookbook.html#combine-checks-in-go">combine it with another rule</a>.
+All three are direct Go calls. Importing the package registers nothing.</p>
+<h3 id="tag-based-validation">Tag-based validation</h3>
+<p>Opt into tag processing when you want Valex to find rules on fields
+for you. Call <code>ValidateStruct</code> or <code>ValidateStructAll</code> explicitly.
+Passing the same record to a <code>ValidatorFunc</code> simply calls your function.</p>
+<p>A <code>Registry</code> owns a Tagex tag named <code>val</code>. Registration associates a
+directive name with an implementation in that registry. Package-level
+functions share a default registry. Private registries let callers give
+the same name different meanings without affecting each other.</p>
+<p><code>ValidateStruct</code> and <code>ValidateStructAll</code> delegate to <code>tagex.ProcessStruct</code>
+and <code>tagex.ProcessStructAll</code> respectively. Tagex walks the fields, resolves
+directive names, binds parameters and calls <code>Handle</code>. Valex exposes the
+resulting error types and provides <code>FieldErrors</code> to index failures by path.</p>
+<p>A tag directive implements <code>tagex.Directive[T]</code>. You can
+<a href="/projects/valex/cookbook.html#add-a-rule-for-pairs-of-seats">write one without the catalog</a>.
+Catalog directives implement both <code>tagex.Directive[T]</code> and
+<code>valex.Validator[T]</code>, so you can reuse a check across the two paths.
+The <a href="/projects/valex/programmatic.html#ready-made-validators">generic validators</a> only
+implement the direct interface.</p>
+<h3 id="http-forms">HTTP forms</h3>
+<p>The optional <a href="https://github.com/tedla-brandsema/valex/blob/main/forms/form.go">forms package</a> can stop after converting
+text to Go values. Use <code>forms.Bind</code> with <code>field</code> tags, then pass the
+result to your existing Go function. Choose <code>forms.Validate</code> or
+<code>forms.ValidateAll</code> when you also want the <a href="#two-phases-of-a-form">tag validation pass</a>.</p>
+<h2 id="package-structure">Package structure</h2>
+<p><img src="/projects/valex/assets/dependencies.svg" alt="The optional validators and forms packages import valex and Tagex independently. The root valex package contains the core API and optional tag support."></p>
+<p>The arrows show Go imports. The root package imports neither
+<code>valex/validators</code> nor <code>valex/forms</code>. You decide whether to import
+either of them. They also work independently of one another.</p>
+<p>The <a href="https://github.com/tedla-brandsema/valex/blob/main/tag.go">registry implementation</a> lives in the root package
+alongside the <a href="https://github.com/tedla-brandsema/valex/blob/main/validator.go">core API</a>. That explains why Go fetches
+<a href="https://github.com/tedla-brandsema/valex/blob/main/go.mod">Tagex</a> even for a program that never reads a tag.
+Your own program needs no Tagex import to call <code>Validate</code> or <code>Set</code>.</p>
+<h2 id="one-age-rule-two-entry-points">One age rule, two entry points</h2>
+<p>Suppose a signup record has an age of 200 and your program accepts ages
+from 0 through 120. Both <a href="/projects/valex/validating-records.html">signup programs</a> opt
+into the catalog. Only one also uses tags. Follow the arrows to see
+where the calls meet.</p>
+<p><img src="/projects/valex/assets/packages.svg" alt="Go code calls Validate directly. Tagex calls the registered directive’s Handle method, which delegates to the same Validate method."></p>
+<p>In the untagged program, the caller sets <code>Min</code> and <code>Max</code>, passes the age to
+<code>Validate</code> and adds the field name to any error. In the tagged program,
+Tagex reads the bounds from <code>val:&quot;rangeint,min=0,max=120&quot;</code>. The
+<a href="https://github.com/tedla-brandsema/valex/blob/main/validators/validators.go">range directive</a> calls <code>Validate</code> from
+<code>Handle</code> and returns the original integer alongside the result. Both reject
+200. The tagged path also identifies the field and directive automatically.</p>
+<h2 id="which-rules-run">Which rules run?</h2>
+<p>A registry holds the available directives. The caller owns the record.
+When a directive writes a new value, the next check sees that change
+directly on the record. Valex keeps no backup.</p>
+<p>For tagged structs, extra tags passed to the registry run before <code>val</code> on
+each field. Within a tag, directives run from left to right. A failure
+ends that field's chain. First-error mode stops the walk, while accumulated
+mode continues with other fields. Earlier mutations remain in either mode.</p>
+<p><img src="/projects/valex/assets/execution.svg" alt="Trimming a padded two-letter name before the length rule rejects it. A failed chain stops there. Accumulated validation continues to the next field."></p>
+<p>A custom directive can change the input before a catalog rule sees it.
+For example, trimming <code>&quot;  ab  &quot;</code> before checking a minimum of three leaves
+two bytes and fails. Checking the raw input first passes, even though
+the subsequent trim leaves the same two bytes. Decide which value
+your policy applies to. See <a href="/projects/valex/struct-tags.html#chaining-directives">chain semantics</a>.</p>
+<h2 id="two-phases-of-a-form">Two phases of a form</h2>
+<p><strong>Binding</strong> converts text into Go values using <code>field</code> tags. <code>forms.Bind</code>
+stops there, leaving the choice of validator to the caller. The combined
+helpers then run <strong>validation</strong> through the selected <code>val</code> registry.
+When the request parses and the destination is valid, the choice of
+mode determines whether a binding failure stops the call.</p>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>ValidateWith</th>
+<th>ValidateAllWith</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A field cannot bind</td>
+<td>Return a binding error immediately</td>
+<td>Keep the error and validate the partially bound struct</td>
+</tr>
+<tr>
+<td>One directive fails</td>
+<td>Stop processing at that error</td>
+<td>Stop that chain and continue checking other fields</td>
+</tr>
+<tr>
+<td>All directives pass</td>
+<td>Success hook can run</td>
+<td>Success hook can run even with a pending binding error</td>
+</tr>
+</tbody>
+</table>
+<p>Consider a form with an integer age and a minimum length rule on the name
+only. Submit <code>age=abc&amp;name=Ada</code>. In accumulated mode the age conversion fails,
+but the name passes. The struct's <code>Success</code> hook runs and the form call
+still returns 422. Save only after the outer call returns nil. This case is
+covered by <a href="https://github.com/tedla-brandsema/valex/blob/main/forms/lifecycle_boundary_test.go">TestFormHookBoundary</a>.</p>
+<p>The <a href="/projects/valex/cookbook.html#report-form-errors">signup recipe</a> adds a rule on age itself.
+It shows how one field can fail in both phases and still yield a single useful
+message. The <a href="/projects/valex/forms.html#every-error-at-once">forms reference</a> defines precedence.</p>
+<p>For the detailed hook sequence see <a href="https://github.com/tedla-brandsema/tagex/blob/b07064afb80cdc6054e78032e25aae98c6e620b8/docs/architecture.md#execution-order">Tagex's execution diagram</a>.</p>

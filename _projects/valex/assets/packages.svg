@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 612" role="img" aria-labelledby="title description">
+  <title id="title">One age check, two ways to call it</title>
+  <desc id="description">On the left, Go code supplies the bounds and calls Validate directly. On the right, the registry delegates to Tagex, which supplies the bounds and invokes Handle. Both paths use the same integer range validator.</desc>
+  <style>
+    text { font: 18px sans-serif; fill:#183044; text-anchor:middle }
+    .label { font:bold 15px sans-serif; letter-spacing:1.4px; fill:#426073 }
+    .title { font:bold 27px sans-serif }
+    .code { font:bold 19px monospace }
+    .small { font:17px sans-serif }
+    .arrow { fill:none; stroke:#526d85; stroke-width:2.4; marker-end:url(#arrow) }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0L7 3.5L0 7Z" fill="#526d85"/>
+    </marker>
+  </defs>
+  <rect width="640" height="612" rx="18" fill="#f3f6fa"/>
+  <text x="30" y="36" class="label" style="text-anchor:start">VALEX  /  OPTIONAL VALIDATOR CATALOG</text>
+  <text x="30" y="74" class="title" style="text-anchor:start">One age check, two ways to call it</text>
+  <rect x="24" y="104" width="290" height="130" rx="12" fill="#ffffff" stroke="#94a9bb"/>
+  <text x="169" y="132" class="label">DIRECT CALL</text>
+  <text x="169" y="163" class="code">User.Age</text>
+  <text x="169" y="194" class="small">Set Min and Max in Go</text>
+  <text x="169" y="218" class="small">Call age.Validate(user.Age)</text>
+  <rect x="326" y="104" width="290" height="130" rx="12" fill="#ffffff" stroke="#94a9bb"/>
+  <text x="471" y="132" class="label">OPTIONAL TAGS</text>
+  <text x="471" y="163" class="code">ValidateStruct</text>
+  <text x="471" y="194" class="small">Register rangeint</text>
+  <text x="471" y="218" class="small">Tag the Age field</text>
+  <path class="arrow" d="M169 234V472"/>
+  <path class="arrow" d="M471 234V270"/>
+  <rect x="326" y="274" width="290" height="161" rx="12" fill="#dce8f9" stroke="#88a8da"/>
+  <text x="471" y="303" class="code">valex.Registry</text>
+  <text x="471" y="330" class="small">Pass the struct to Tagex</text>
+  <text x="471" y="367" class="code">Tagex</text>
+  <text x="471" y="394" class="small">Read min and max</text>
+  <text x="471" y="418" class="small">Call Handle on the rule</text>
+  <path class="arrow" d="M471 435V472"/>
+  <rect x="24" y="476" width="592" height="110" rx="12" fill="#d6f3eb" stroke="#4a9e8a"/>
+  <text x="320" y="506" class="label">valex/validators</text>
+  <text x="320" y="537" class="code">IntRangeValidator.Validate</text>
+  <text x="320" y="566" class="small">Accept 0 through 120  ·  Reject 200</text>
+</svg>

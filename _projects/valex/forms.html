@@ -1,0 +1,199 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Valex · HTTP forms"
+intro: "The optional valex/forms package converts submitted text to Go values. You can apply your own Go rule to those values or opt into tag validation."
+project_nav: "nav-project.html"
+project_id: "valex"
+project_name: "Valex"
+nav_label: "HTTP forms"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/valex"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/valex"
+---
+<h1 id="http-forms">HTTP forms</h1>
+<p>The optional <code>valex/forms</code> package converts submitted text to Go values.
+You can apply your own Go rule to those values or opt into tag validation.</p>
+<h2 id="introduction">Introduction</h2>
+<p>An age of <code>abc</code> and an age of <code>16</code> can both fail an adult signup form,
+but they call for different feedback. The first can't be read as a
+number. The second can, so a minimum age rule can explain why it fails.</p>
+<p>If your application already has Go values, you can pass them straight
+to a <a href="/projects/valex/programmatic.html">core validator</a>. For form text, choose how much
+work to give the forms package.</p>
+<ul>
+<li><a href="#binding-without-an-http-handler">Bind values</a> with <code>forms.Bind</code>.
+The <code>field</code> tag tells the binder which key to read. You can then call
+your own rule without a catalog, <code>val</code> tags or directive registration.</li>
+<li><a href="#validate">Bind and validate</a> with <code>forms.Validate</code> or <code>forms.ValidateAll</code>.
+These calls also run the <code>val</code> directives you registered. You can
+supply your own directives or choose them from the optional catalog.</li>
+</ul>
+<p>The following handler uses both tags and the catalog. For a complete
+local program, <a href="/projects/valex/cookbook.html#report-form-errors">compare both kinds of error</a>
+or <a href="/projects/valex/cookbook.html#validate-a-post-request">send a form body</a>.</p>
+<h2 id="validate">Validate</h2>
+<p>This handler accepts a screen name and an email address. Register the
+two rules once at startup. Create a fresh destination for each request
+so that a missing value can't retain data from a previous submission.</p>
+<pre><code class="language-go">type Signup struct {
+	Name  string `field:&quot;name&quot;  val:&quot;min,size=3&quot;`
+	Email string `field:&quot;email&quot; val:&quot;email&quot;`
+}
+
+func init() {
+	valex.MustRegisterDirective(&amp;validators.MinLengthValidator{})
+	valex.MustRegisterDirective(&amp;validators.EmailValidator{})
+}
+
+func handler(w http.ResponseWriter, r *http.Request) {
+	var in Signup
+	if err := forms.Validate(r, &amp;in); err != nil {
+		http.Error(w, &quot;Invalid form&quot;, forms.Status(err))
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+</code></pre>
+<p><code>forms.Validate</code> calls <code>r.ParseForm</code>. It reads <code>r.Form</code>, which includes
+URL query values and, for a URL-encoded POST, body values too. If the
+same key appears in both, the default limit of one value can reject it.
+If you want only the parsed body, check the error from <code>r.ParseForm()</code>
+and pass <code>r.PostForm</code> to <a href="#binding-without-an-http-handler">Bind</a>.</p>
+<p>Use <code>forms.ValidateWith(r, &amp;in, reg)</code> to select a <a href="/projects/valex/struct-tags.html#registries">private registry</a>.
+To reuse the parsed values, call <code>forms.New(r)</code> or <code>forms.NewWith(r, reg)</code>
+and check the parse error first. The constructors return that error
+directly. On success, use the returned validator's <code>Validate(&amp;in)</code>
+or <code>ValidateAll(&amp;in)</code> method.</p>
+<h2 id="the-field-tag">The field tag</h2>
+<p>Give the request key first, followed by comma-separated options.</p>
+<pre><code class="language-go">type Search struct {
+	Q    string   `field:&quot;q,required=true&quot;`
+	Tags []string `field:&quot;tag,max=5&quot;`
+	Page int      `field:&quot;page,default=1&quot;`
+}
+</code></pre>
+<p>For <code>q=go&amp;tag=api&amp;tag=web</code>, binding sets <code>Q</code> to <code>&quot;go&quot;</code>, <code>Tags</code> to
+<code>[]string{&quot;api&quot;, &quot;web&quot;}</code> and <code>Page</code> to <code>1</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>First token</td>
+<td>Use an explicit key on v0.3.0</td>
+<td>Select the request key. Untagged fields don't receive values directly.</td>
+</tr>
+<tr>
+<td><code>max</code></td>
+<td><code>1</code></td>
+<td>Limit the number of submitted values for this key. Use a positive integer.</td>
+</tr>
+<tr>
+<td><code>required</code></td>
+<td><code>false</code></td>
+<td>Return <code>forms.ErrFieldRequired</code> for a missing value. Takes precedence over a default.</td>
+</tr>
+<tr>
+<td><code>default</code></td>
+<td>None</td>
+<td>Convert the supplied fallback when the optional value is missing. Otherwise leave the field unchanged.</td>
+</tr>
+</tbody>
+</table>
+<p>An absent key, an empty list or an empty <strong>first</strong> string counts as
+missing. With <code>tag=&amp;tag=go</code> the later value won't rescue the first one.
+For a present key within the limit, a scalar takes the first value and
+a slice receives all values. The binder supports strings, booleans,
+integers, floats, pointers and slices. It visits exported fields inside
+nested structs and existing non-nil struct pointers.</p>
+<p><strong>Version difference.</strong> On v0.3.0 write <code>field:&quot;Page&quot;</code> to read <code>Page</code>.
+The <a href="https://github.com/tedla-brandsema/valex/blob/main/CHANGELOG.md#unreleased">checkout</a> also accepts <code>field:&quot;&quot;</code>
+and <code>field:&quot;,max=2&quot;</code> to infer the Go field name.</p>
+<h2 id="binding-without-an-http-handler">Binding without an HTTP handler</h2>
+<p>When you already have <code>url.Values</code>, use <code>forms.Bind</code> with a pointer to a
+struct. For the <code>Search</code> type above, this fragment produces the same
+values as the query example.</p>
+<pre><code class="language-go">var in Search
+err := forms.Bind(&amp;in, url.Values{&quot;q&quot;: {&quot;go&quot;}, &quot;tag&quot;: {&quot;api&quot;, &quot;web&quot;}})
+</code></pre>
+<p><code>Bind</code> stops at the first error and skips validation. Check <code>err</code> before
+calling <a href="/projects/valex/programmatic.html">a rule in Go</a> or <code>valex.ValidateStruct(&amp;in)</code>.
+Earlier assignments can survive a binding error.</p>
+<h2 id="errors">Errors</h2>
+<p>The combined validation calls return <code>nil</code> or a <code>*forms.Error</code>.
+<code>StatusCode()</code> gives its HTTP status, <code>Error()</code> the message and
+<code>Unwrap()</code> the cause. <code>forms.Status(err)</code> lets you get the status
+without a type assertion.</p>
+<table>
+<thead>
+<tr>
+<th>Outcome</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Success</td>
+<td>200</td>
+</tr>
+<tr>
+<td>Failed request parsing</td>
+<td>400</td>
+</tr>
+<tr>
+<td>Missing required input, conversion failure or too many submitted values</td>
+<td>422</td>
+</tr>
+<tr>
+<td>A <code>*valex.TagError</code>, including a missing directive</td>
+<td>422</td>
+</tr>
+</tbody>
+</table>
+<p>A 422 alone doesn't tell you who can fix the problem. Inspect the
+<a href="/projects/valex/errors.html#distinguishing-a-rejected-value-from-a-wiring-bug">underlying cause</a>
+before selecting a message.</p>
+<p><strong>Version difference.</strong> On v0.3.0 a nonpositive <code>max</code> checked against
+submitted input or a default that fails conversion can produce 422.
+The checkout treats invalid <code>field</code> configuration as 400 and omits the
+configuration error from the field map. This status takes priority even
+when another field has an input error.</p>
+<h3 id="every-error-at-once">Every error at once</h3>
+<p>Use <code>forms.ValidateAll</code> or <code>forms.ValidateAllWith</code> to collect independent
+problems. Pass the returned error directly to <code>forms.FieldErrors</code>.
+For the signup handler above, replace the <code>if</code> block with this fragment
+to identify the inputs to highlight on the form.</p>
+<pre><code class="language-go">if err := forms.ValidateAll(r, &amp;in); err != nil {
+	fields := forms.FieldErrors(err)
+	w.Header().Set(&quot;Content-Type&quot;, &quot;text/plain; charset=utf-8&quot;)
+	w.WriteHeader(forms.Status(err))
+	fmt.Fprintln(w, &quot;Check your signup details.&quot;)
+	for _, path := range []string{&quot;Name&quot;, &quot;Email&quot;} {
+		if fields[path] != nil {
+			fmt.Fprintln(w, &quot;Check the&quot;, path, &quot;field.&quot;)
+		}
+	}
+	return
+}
+</code></pre>
+<p>The map uses Go field paths such as <code>Name</code> or <code>Address.Zip</code>. Translate
+these to the input names used on your form. If a field fails in both
+phases, the binding error wins. The <a href="/projects/valex/cookbook.html#report-form-errors">signup example</a>
+shows why. A request can fail without a field path, so always use the
+returned error to decide whether to accept the submission.</p>
+<h2 id="lifecycle-hooks">Lifecycle hooks</h2>
+<p><a href="https://github.com/tedla-brandsema/tagex/blob/v0.5.0/docs/hooks.md">Tagex hooks</a>
+surround validation. A failed <code>Before</code> stops the pass. Field processing
+errors reach <code>Failure</code>. A successful pass can invoke <code>Success</code>.</p>
+<p><strong>Save only after the form call returns nil.</strong> <code>Validate</code> stops at a
+binding failure. <code>ValidateAll</code> can run <code>Success</code> on a partially bound
+struct and still return a binding error. See the <a href="/projects/valex/architecture.html#two-phases-of-a-form">two phases</a>
+and the <a href="https://github.com/tedla-brandsema/valex/blob/main/forms/example_hooks_test.go">first-error hook example</a>.</p>

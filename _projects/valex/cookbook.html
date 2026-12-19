@@ -1,0 +1,371 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Valex · Cookbook"
+intro: "Find a working example for protecting a stored value, combining rules, cleaning input or helping someone correct a form."
+project_nav: "nav-project.html"
+project_id: "valex"
+project_name: "Valex"
+nav_label: "Cookbook"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/valex"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/valex"
+---
+<h1 id="cookbook">Cookbook</h1>
+<p><a href="#find-an-example">Find a working example</a> for protecting a stored value,
+combining rules, cleaning input or helping someone correct a form.</p>
+<h2 id="introduction">Introduction</h2>
+<p>When a proposed change fails, you may need to keep the value that
+already works. When someone submits a form, you may need to return
+several field errors so they can fix everything in one go.</p>
+<p>The first recipe uses <strong>only the core API</strong> to protect a booking.
+The others show independent choices. You can combine ready-made
+validators without tags, write your own tag directive without the
+catalog, or opt into HTTP form handling. Each recipe stands alone.</p>
+<h3 id="prerequisites">Prerequisites</h3>
+<p>You'll need a plain-text editor, Go 1.22 or newer and internet access
+for the initial downloads. The HTTP programs use in-memory requests.
+They don't need a running server.</p>
+<ol>
+<li><a href="/projects/valex/quick-start.html#prepare-a-working-folder">Open a terminal in a fresh folder</a>
+and <a href="/projects/valex/quick-start.html#add-valex-to-your-program">add Valex v0.3.0</a>.
+Stop when you see <code>go.mod</code> and <code>go.sum</code>. Use a separate folder for
+each recipe so you can keep your edits.</li>
+<li>Right-click the recipe's GitHub link and choose <strong>Save Link As</strong>,
+or copy the complete program where provided. Save it as <code>main.go</code>
+beside <code>go.mod</code>. Check the folder with <code>pwd</code> and the filename with
+<code>ls</code>. If you see <code>main.go.txt</code>, remove the extra extension.</li>
+<li>Run <code>go run main.go</code> in that folder. After each edit, save and repeat
+the command. If Go can't find the module, reopen the terminal in
+the folder that contains both <code>go.mod</code> and <code>main.go</code>.</li>
+</ol>
+<!-- raw HTML omitted -->
+<h2 id="find-an-example">Find an example</h2>
+<ol>
+<li><a href="#keep-the-last-valid-value">Keep the last valid value</a></li>
+<li><a href="#combine-checks-in-go">Combine checks in Go</a></li>
+<li><a href="#isolate-a-rule-set">Isolate a rule set</a></li>
+<li><a href="#normalize-a-username">Normalize a username</a></li>
+<li><a href="#add-a-rule-for-pairs-of-seats">Add a rule for pairs of seats</a></li>
+<li><a href="#report-form-errors">Report form errors</a></li>
+<li><a href="#validate-a-post-request">Validate a POST request</a></li>
+</ol>
+<!-- raw HTML omitted -->
+<hr>
+<p><strong>Example 1 of 7</strong></p>
+<h2 id="keep-the-last-valid-value">Keep the last valid value</h2>
+<p>A meeting room is reserved from 09:00 to 11:00. Someone tries to
+move it to the afternoon but enters 14:00 as the start and 13:00 as
+the end. Each hour makes sense on its own. You need to check the
+pair before giving up the morning reservation.</p>
+<p>Use the core API with <code>Booking</code> as the value type. Your function can
+see both fields, and <code>Set</code> can accept or reject the whole change.
+The example uses whole hours on the same day. It needs no tags,
+catalog rules or forms.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save this complete program as
+<code>main.go</code> and run <code>go run main.go</code>.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">// Booking checks a proposed change as a whole before replacing a reservation.
+package main
+
+import (
+	&quot;errors&quot;
+	&quot;fmt&quot;
+
+	&quot;github.com/tedla-brandsema/valex&quot;
+)
+
+type Booking struct {
+	Start, End int
+}
+
+func main() {
+	ordered := valex.ValidatorFunc[Booking](func(b Booking) error {
+		if b.End &lt;= b.Start {
+			return errors.New(&quot;end must be after start&quot;)
+		}
+		return nil
+	})
+
+	room := valex.ValidatedValue[Booking]{Validator: ordered}
+	if err := room.Set(Booking{Start: 9, End: 11}); err != nil {
+		fmt.Println(err)
+		return
+	}
+	if err := room.Set(Booking{Start: 14, End: 13}); err != nil {
+		fmt.Println(&quot;change rejected:&quot;, err)
+	}
+	current := room.Get()
+	fmt.Printf(&quot;reserved: %02d:00 to %02d:00\n&quot;, current.Start, current.End)
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<!-- raw HTML omitted -->
+<pre><code class="language-text">change rejected: end must be after start
+reserved: 09:00 to 11:00
+</code></pre>
+<!-- raw HTML omitted -->
+<p>The last line comes from <code>Get</code>. Neither hour changed. Now change
+<code>End: 13</code> to <code>End: 16</code> and run again. The only line should be
+<code>reserved: 14:00 to 16:00</code>. Both hours changed together.</p>
+<p>If you only need to check that a proposed interval is in order,
+you can call <code>ordered.Validate(proposed)</code> directly. Use
+<a href="/projects/valex/programmatic.html#validatedvalue">ValidatedValue</a> when the rule
+should guard every assignment.</p>
+<hr>
+<p><strong>Example 2 of 7</strong></p>
+<h2 id="combine-checks-in-go">Combine checks in Go</h2>
+<p>A booking import uses zero for a missing seat count. A missing
+count and a request for 101 seats both need attention in a 100-seat
+room. Only the first calls for asking how many seats are needed.
+The optional <code>validators</code> package supplies both checks. Call them
+directly in Go, with the more specific check first so it can explain
+the zero. No tag registration is needed.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save this complete program as
+<code>main.go</code> and run <code>go run main.go</code>.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">// Seats gives a missing count a different message from an out-of-range count.
+package main
+
+import (
+	&quot;fmt&quot;
+
+	&quot;github.com/tedla-brandsema/valex&quot;
+	&quot;github.com/tedla-brandsema/valex/validators&quot;
+)
+
+func main() {
+	seats := &amp;validators.CompositeValidator[int]{
+		Validators: []valex.Validator[int]{
+			&amp;validators.NonZeroValidator[int]{},
+			&amp;validators.IntRangeValidator{Min: 1, Max: 100},
+		},
+	}
+	for _, n := range []int{0, 100, 101} {
+		if err := seats.Validate(n); err != nil {
+			fmt.Printf(&quot;%d: %v\n&quot;, n, err)
+			continue
+		}
+		fmt.Printf(&quot;%d: accepted\n&quot;, n)
+	}
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<!-- raw HTML omitted -->
+<pre><code class="language-text">0: value is zero
+100: accepted
+101: value 101 is out of range [1, 100]
+</code></pre>
+<!-- raw HTML omitted -->
+<p><code>CompositeValidator</code> stops on the first failure. Swap the two entries
+inside <code>Validators</code> and run again. Now the first line reads
+<code>0: value 0 is out of range [1, 100]</code>. The same counts pass, but you've
+lost the distinction between missing and out of range.</p>
+<hr>
+<p><strong>Example 3 of 7</strong></p>
+<h2 id="isolate-a-rule-set">Isolate a rule set</h2>
+<p>Two importers use the same contact type. You want a test for the
+supplier importer to catch a missing registration even if the customer
+importer has already registered the rule. Give each its own registry.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save this complete program as
+<code>main.go</code> and run <code>go run main.go</code>. Both importers receive the same
+valid address.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">// Registries checks whether two importers can use the same directive independently.
+package main
+
+import (
+	&quot;errors&quot;
+	&quot;fmt&quot;
+
+	&quot;github.com/tedla-brandsema/valex&quot;
+	&quot;github.com/tedla-brandsema/valex/validators&quot;
+)
+
+type Contact struct {
+	Email string `val:&quot;email&quot;`
+}
+
+func check(source string, reg *valex.Registry) {
+	in := Contact{Email: &quot;ada@example.com&quot;}
+	err := reg.ValidateStruct(&amp;in)
+	var unknown *valex.UnknownDirectiveError
+	switch {
+	case err == nil:
+		fmt.Println(source, &quot;accepted&quot;)
+	case errors.As(err, &amp;unknown):
+		fmt.Println(source, &quot;missing email directive&quot;)
+	default:
+		fmt.Println(source, err)
+	}
+}
+
+func main() {
+	customers := valex.NewRegistry()
+	suppliers := valex.NewRegistry()
+	valex.MustRegisterDirectiveTo(customers, &amp;validators.EmailValidator{})
+
+	check(&quot;customers&quot;, customers)
+	check(&quot;suppliers&quot;, suppliers)
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<!-- raw HTML omitted -->
+<pre><code class="language-text">customers accepted
+suppliers missing email directive
+</code></pre>
+<!-- raw HTML omitted -->
+<p>The supplier registry can't find <code>email</code>. The program recognizes
+<code>UnknownDirectiveError</code> so the person who supplied the address won't
+be asked to correct it.</p>
+<p>In <code>main</code>, add this line immediately after the customer registration.</p>
+<pre><code class="language-go">valex.MustRegisterDirectiveTo(suppliers, &amp;validators.EmailValidator{})
+</code></pre>
+<p>Run again. You should now see <code>suppliers accepted</code> on the second line.
+The same name can belong to both <a href="/projects/valex/struct-tags.html#registries">registries</a>.</p>
+<hr>
+<p><strong>Example 4 of 7</strong></p>
+<h2 id="normalize-a-username">Normalize a username</h2>
+<p>People sometimes paste a username with spaces around it. If you store
+the trimmed, lowercase name, measuring the pasted text can reject a
+name that would fit. Run the length check on the value you plan to keep.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save <a href="https://raw.githubusercontent.com/tedla-brandsema/valex/fd20f65b24dda8318eb92904a502d3724b5f843a/examples/chained/main.go">main.go on GitHub</a>
+and run <code>go run main.go</code>. The program defines <code>trim</code> and <code>lower</code>.
+Each writes its result back to <code>Username</code> before the next operation.
+The built-in <code>max</code> rule allows up to 12 bytes.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-text">normalized to &quot;ada&quot;
+rejected: tag &quot;val&quot; error: directive processing field &quot;Username&quot; directive &quot;max&quot;: value thelongestusername exceeds maximum length 12
+</code></pre>
+<!-- raw HTML omitted -->
+<p>Change <code>size=12</code> to <code>size=3</code>. The padded first name still passes because
+<code>ada</code> takes three bytes. Now replace <code>trim;lower;max,size=3</code> with
+<code>max,size=3;trim;lower</code> and run again. Both entries fail. The first
+check now sees seven bytes, including the spaces.</p>
+<p>A failed check leaves earlier edits in place. If you need the original,
+<a href="/projects/valex/struct-tags.html#chaining-directives">validate a separate copy</a>.</p>
+<hr>
+<p><strong>Example 5 of 7</strong></p>
+<h2 id="add-a-rule-for-pairs-of-seats">Add a rule for pairs of seats</h2>
+<p>A venue sells tickets in pairs. A range check can limit the number of
+seats, but it can't tell whether every seat has a partner. A custom
+directive lets you name that condition and reuse it on integer fields.
+This program uses the tag integration with your own rule. It has no
+dependency on the validator catalog.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save <a href="https://raw.githubusercontent.com/tedla-brandsema/valex/fd20f65b24dda8318eb92904a502d3724b5f843a/examples/custom-directive/main.go">main.go on GitHub</a>
+and run <code>go run main.go</code>. The program registers <code>even</code>, then checks
+orders for four and three seats.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-text">&lt;nil&gt;
+tag &quot;val&quot; error: directive processing field &quot;Seats&quot; directive &quot;even&quot;: value 3 is not even
+</code></pre>
+<!-- raw HTML omitted -->
+<p><code>&lt;nil&gt;</code> means four passed. The directive returns an error when division
+by two leaves a remainder. Change <code>Seats: 3</code> to <code>Seats: 0</code> and run again.
+Both lines now say <code>&lt;nil&gt;</code>. Zero is even. For an actual sale, also
+<a href="/projects/valex/struct-tags.html#chaining-directives">chain a registered minimum rule</a>
+such as <code>minint,min=2;even</code> to require at least one pair.</p>
+<hr>
+<p><strong>Example 6 of 7</strong></p>
+<h2 id="report-form-errors">Report form errors</h2>
+<p>A signup form asks for a screen name of at least three bytes and an age
+from 18 through 120. Someone enters <code>Al</code> and <code>abc</code>. If you report only
+the unreadable age, they can correct it, submit again and only then
+learn that the name is too short.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save <a href="https://raw.githubusercontent.com/tedla-brandsema/valex/fd20f65b24dda8318eb92904a502d3724b5f843a/examples/signup/main.go">main.go on GitHub</a>
+or the program below and run <code>go run main.go</code>. Each request runs twice.
+<code>first</code> stops at the first failure and <code>all</code> collects problems across
+fields. The program sorts the field names so you can compare the lines.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">// Signup compares first-error and accumulated validation on identical requests.
+package main
+
+import (
+	&quot;fmt&quot;
+	&quot;net/http/httptest&quot;
+	&quot;sort&quot;
+	&quot;strings&quot;
+
+	&quot;github.com/tedla-brandsema/valex&quot;
+	&quot;github.com/tedla-brandsema/valex/forms&quot;
+	&quot;github.com/tedla-brandsema/valex/validators&quot;
+)
+
+type Signup struct {
+	Name string `field:&quot;name&quot; val:&quot;min,size=3&quot;`
+	Age  int    `field:&quot;age&quot; val:&quot;rangeint,min=18,max=120&quot;`
+}
+
+func main() {
+	reg := valex.NewRegistry()
+	valex.MustRegisterDirectiveTo(reg, &amp;validators.MinLengthValidator{})
+	valex.MustRegisterDirectiveTo(reg, &amp;validators.IntRangeValidator{})
+
+	for _, query := range []string{&quot;name=Al&amp;age=abc&quot;, &quot;name=Al&amp;age=16&quot;, &quot;name=Ada&amp;age=25&quot;} {
+		for _, mode := range []string{&quot;first&quot;, &quot;all&quot;} {
+			validate := forms.ValidateWith
+			if mode == &quot;all&quot; {
+				validate = forms.ValidateAllWith
+			}
+			req := httptest.NewRequest(&quot;GET&quot;, &quot;/signup?&quot;+query, nil)
+			var in Signup
+			err := validate(req, &amp;in, reg)
+			if err == nil {
+				fmt.Printf(&quot;%s %s -&gt; accepted\n&quot;, query, mode)
+				continue
+			}
+			var fields []string
+			for path := range forms.FieldErrors(err) {
+				fields = append(fields, path)
+			}
+			sort.Strings(fields)
+			fmt.Printf(&quot;%s %s -&gt; %d [%s]\n&quot;, query, mode, forms.Status(err), strings.Join(fields, &quot;, &quot;))
+		}
+	}
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<!-- raw HTML omitted -->
+<pre><code class="language-text">name=Al&amp;age=abc first -&gt; 422 [Age]
+name=Al&amp;age=abc all -&gt; 422 [Age, Name]
+name=Al&amp;age=16 first -&gt; 422 [Name]
+name=Al&amp;age=16 all -&gt; 422 [Age, Name]
+name=Ada&amp;age=25 first -&gt; accepted
+name=Ada&amp;age=25 all -&gt; accepted
+</code></pre>
+<!-- raw HTML omitted -->
+<p>Why does the first result mention <code>Age</code> when <code>Name</code> comes first in the
+struct? Binding converts request text to Go values before any validation
+rule runs. <code>Al</code> fits in a string. <code>abc</code> can't become an integer, so
+<code>first</code> stops before checking the name.</p>
+<p><img src="/projects/valex/assets/signup.svg" alt="The name binds but fails the length rule. The age fails conversion and its remaining zero also fails the range rule. Only the conversion error survives for Age in the field map."></p>
+<p>In <code>all</code> mode the failed conversion leaves the new struct's age at zero.
+The range rule rejects zero too. <a href="/projects/valex/forms.html#every-error-at-once">FieldErrors</a>
+keeps the conversion error for <code>Age</code> so you can ask for a number without
+claiming the person entered zero.</p>
+<p>With <code>age=16</code> both fields bind, so <code>first</code> reaches the name rule. Replace
+<code>name=Al&amp;age=16</code> with <code>name=Ada&amp;age=16</code> and run again. Both modes now
+report <code>422 [Age]</code> for that request. This time the number is readable
+and below the minimum.</p>
+<hr>
+<p><strong>Example 7 of 7</strong></p>
+<h2 id="validate-a-post-request">Validate a POST request</h2>
+<p>A signup page sends a screen name and an email address in a form body.
+Two submissions with the same name can have different outcomes. A test
+that prints only the name and HTTP status can hide which field failed.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save <a href="https://raw.githubusercontent.com/tedla-brandsema/valex/fd20f65b24dda8318eb92904a502d3724b5f843a/examples/forms/main.go">main.go on GitHub</a>
+and run <code>go run main.go</code>. The program encodes the fields, sets the form
+content type and passes each request to <code>forms.Validate</code>.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-text">name=&quot;Gopher&quot; accepted
+name=&quot;Al&quot; rejected (HTTP 422)
+name=&quot;Gopher&quot; rejected (HTTP 422)
+</code></pre>
+<!-- raw HTML omitted -->
+<p>The second submission has a short name. In the third, <code>Gopher</code> passes
+but <code>not-an-email</code> fails. Replace that address with <code>ada@example.com</code>
+and run again. The final line now matches the first.</p>
+<p>Use <a href="/projects/valex/forms.html#every-error-at-once">field errors</a> to choose feedback for
+each input. Save the submission only after the <a href="/projects/valex/forms.html#lifecycle-hooks">form call succeeds</a>.</p>
