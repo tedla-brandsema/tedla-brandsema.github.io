@@ -1,6 +1,6 @@
 # tedla.dev
 
-Static site built with Jekyll (GitHub Pages gem set).
+Static site built with Jekyll, deployed by GitHub Pages.
 
 ## Prerequisites
 
@@ -31,8 +31,10 @@ sudo dnf install ruby-devel gcc gcc-c++ make
 
 This project uses:
 
-- `github-pages` (from `Gemfile`)
-  - Includes Jekyll and the GitHub Pages-compatible plugin/theme set
+- `jekyll` plus the plugins listed in `_config.yml`, pinned in `Gemfile` to the
+  [versions GitHub Pages uses](https://pages.github.com/versions/)
+- Not the `github-pages` gem: its `commonmarker` dependency doesn't support Ruby 4.
+  GitHub Pages ignores the `Gemfile` and builds with its own gems.
 
 ## Setup After Cloning
 
