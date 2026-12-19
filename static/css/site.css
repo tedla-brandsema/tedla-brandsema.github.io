@@ -999,7 +999,8 @@ div.code-toolbar > .toolbar > .toolbar-item > button:focus {
 
 /* ---------- Article: On-this-page TOC rail ---------- */
 .toc { font-size: 0.9rem; }
-.toc-inner { position: sticky; top: 84px; }
+.toc-inner { position: sticky; top: var(--article-offset, 84px); }
+.article-main h2[id] { scroll-margin-top: var(--article-offset, 84px); }
 .toc-label {
     font-family: var(--font-mono);
     font-size: 0.72rem; font-weight: 500;
