@@ -1,0 +1,56 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "serrors · Behaviour before v0.2"
+intro: "Use these historical records to recognise output from the earlier API and compare it with v0.2.0. The old New calls below are included for migration. Current programs use Wrap."
+project_nav: "nav-project.html"
+project_id: "serrors"
+project_name: "serrors"
+nav_label: "Behaviour before v0.2"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/serrors"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/serrors"
+---
+<h1 id="behaviour-before-v02">Behaviour before v0.2</h1>
+<p>Use these historical records to recognise output from the earlier
+API and compare it with <a href="/projects/serrors/reference.html">v0.2.0</a>. The old <code>New</code> calls
+below are included for migration. Current programs use <code>Wrap</code>.</p>
+<h2 id="introduction">Introduction</h2>
+<p>The <a href="https://github.com/tedla-brandsema/serrors/blob/2d0eefcd4bff425d8d9ca5d2370c131e688336bf/serrors_test.go">original tests</a>
+captured these results before the change. They used <code>slog.NewJSONHandler</code>
+with timestamps removed. If a log query depends on a string cause or
+a duplicate key, check its assumptions before switching versions.</p>
+<h2 id="nested-errors-lost-their-fields">Nested errors lost their fields</h2>
+<p>From <code>TestCharacterisation_NestedCauseIsFlattened</code>, with inner
+<code>New(&quot;readUserFromDB&quot;, &quot;&quot;, sql.ErrNoRows, slog.Int(&quot;user_id&quot;, 42))</code> wrapped in
+<code>New(&quot;getUserProfile&quot;, &quot;&quot;, inner, slog.String(&quot;component&quot;, &quot;user-service&quot;))</code>.</p>
+<pre><code class="language-json">{&quot;level&quot;:&quot;ERROR&quot;,&quot;msg&quot;:&quot;getUserProfile: readUserFromDB: sql: no rows in result set&quot;,&quot;error&quot;:{&quot;component&quot;:&quot;user-service&quot;,&quot;op&quot;:&quot;getUserProfile&quot;,&quot;cause&quot;:&quot;readUserFromDB: sql: no rows in result set&quot;}}
+</code></pre>
+<p><code>user_id</code> appears nowhere. The inner error was flattened into the <code>cause</code>
+string by <code>e.Err.Error()</code>.</p>
+<p>In v0.2.0 the inner error becomes a group. Look for <code>error.cause.user_id</code>.</p>
+<h2 id="reserved-keys-could-occur-twice">Reserved keys could occur twice</h2>
+<p>From <code>TestCharacterisation_ReservedKeyCollision</code>, with
+<code>New(&quot;getUserProfile&quot;, &quot;&quot;, sql.ErrNoRows, slog.String(&quot;op&quot;, &quot;caller-supplied&quot;), slog.String(&quot;cause&quot;, &quot;caller-supplied&quot;))</code>.</p>
+<pre><code class="language-json">{&quot;level&quot;:&quot;ERROR&quot;,&quot;msg&quot;:&quot;getUserProfile: sql: no rows in result set&quot;,&quot;error&quot;:{&quot;op&quot;:&quot;caller-supplied&quot;,&quot;cause&quot;:&quot;caller-supplied&quot;,&quot;op&quot;:&quot;getUserProfile&quot;,&quot;cause&quot;:&quot;sql: no rows in result set&quot;}}
+</code></pre>
+<p><code>op</code> and <code>cause</code> each occur twice inside <code>error</code>. Which one a consumer sees
+depends on its JSON parser.</p>
+<p>In v0.2.0 the caller's keys become <code>field_op</code> and <code>field_cause</code>.
+See <a href="/projects/serrors/reference.html#key-collisions">key collisions</a> for suffixes.</p>
+<h2 id="errattr-bounds">ErrAttr bounds</h2>
+<p>From <code>TestCharacterisation_ErrAttrOutOfRange</code>: <code>ErrAttr(2).String()</code> panics.</p>
+<pre><code class="language-text">runtime error: index out of range [2] with length 2
+</code></pre>
+<p>In v0.2.0 the value 2 names <code>Via</code>. An out-of-range value such as
+<code>ErrAttr(3)</code> formats as <code>unknown ErrAttr(3)</code>.</p>
+<h2 id="moving-to-wrap">Moving to Wrap</h2>
+<p>Keep the operation and cause. Move any extra data into <code>slog.Attr</code>
+values. If the old message was the entire failure, create a cause with
+<code>errors.New</code> and keep that value so callers can match it. For the
+lookup above, the replacement for the inner call is this expression.</p>
+<pre><code class="language-go">serrors.Wrap(&quot;readUserFromDB&quot;, sql.ErrNoRows, slog.Int(&quot;user_id&quot;, 42))
+</code></pre>
+<p>See the <a href="/projects/serrors/learn.html">Quickstart</a> for a complete program.</p>

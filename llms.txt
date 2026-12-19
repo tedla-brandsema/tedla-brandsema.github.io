@@ -35,6 +35,7 @@ The writing is authored analysis, not neutral reference. It uses specific, recur
 - [Yoink](https://tedla.dev/projects/yoink/index.html)
 - [Valex](https://tedla.dev/projects/valex/index.html)
 - [godom](https://tedla.dev/projects/godom/index.html)
+- [serrors](https://tedla.dev/projects/serrors/index.html)
 
 ## Optional
 

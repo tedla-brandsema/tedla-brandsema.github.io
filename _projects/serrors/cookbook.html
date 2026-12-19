@@ -1,0 +1,371 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "serrors · Cookbook"
+intro: "Find a recipe for keeping context through existing Go code, deciding when to retry, reporting several failures or choosing which details to share."
+project_nav: "nav-project.html"
+project_id: "serrors"
+project_name: "serrors"
+nav_label: "Cookbook"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/serrors"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/serrors"
+---
+<h1 id="cookbook">Cookbook</h1>
+<p><a href="#find-an-example">Find a recipe</a> for keeping context through existing
+Go code, deciding when to retry, reporting several failures or choosing
+which details to share.</p>
+<h2 id="introduction">Introduction</h2>
+<p>A failed database call can be one step in a larger failure. Several
+rejected form fields can be independent problems. A failed write and
+a failed rollback can both matter, each for a different reason.</p>
+<p>The relationship determines how to report the errors. Wrap a cause
+to show how one operation led to another. Join independent failures
+when the caller needs to check them together. Give failures separate
+names in a log when readers need to know which operation played which
+part.</p>
+<h3 id="prerequisites">Prerequisites</h3>
+<p>You'll need Go 1.21 or newer, a plain-text editor and internet access
+for the initial downloads. Each program simulates its inputs. It prints
+to your terminal without making requests, writing to a database or
+sending data to a logging service.</p>
+<ol>
+<li><a href="/projects/serrors/learn.html#prepare-a-working-folder">Open a terminal in a fresh folder</a>
+and <a href="/projects/serrors/learn.html#add-serrors-to-your-program">add serrors v0.2.0</a>. Stop
+when you see <code>go.mod</code> and <code>go.sum</code>. Use a separate folder for each
+recipe to keep earlier edits.</li>
+<li>Right-click the recipe's <code>main.go</code> link and choose <strong>Save Link As</strong>,
+or copy the complete program where provided. Save it as <code>main.go</code>
+beside <code>go.mod</code>. Check the directory with <code>pwd</code> and the filename with
+<code>ls</code>. If the editor added <code>.txt</code>, rename <code>main.go.txt</code> to <code>main.go</code>.</li>
+<li>Run <code>go run main.go</code> in that folder. After an edit, save and repeat
+that command. If Go can't find the module, reopen the terminal in
+the folder that contains both <code>go.mod</code> and <code>main.go</code>.</li>
+</ol>
+<p>The examples omit timestamps. The terminal prints each JSON record
+on one line. The records below are indented to show the nesting.</p>
+<!-- raw HTML omitted -->
+<h2 id="find-an-example">Find an example</h2>
+<ol>
+<li><a href="#keep-context-across-packages">Keep context across packages</a></li>
+<li><a href="#decide-whether-to-retry">Decide whether to retry</a></li>
+<li><a href="#report-independent-failures">Report independent failures</a></li>
+<li><a href="#name-two-failures-in-one-record">Name two failures in one record</a></li>
+<li><a href="#redact-a-field-in-a-log">Redact a field in a log</a></li>
+<li><a href="#limit-a-public-response">Limit a public response</a></li>
+</ol>
+<!-- raw HTML omitted -->
+<hr>
+<p><strong>Example 1 of 6</strong></p>
+<h2 id="keep-context-across-packages">Keep context across packages</h2>
+<p>A profile request fails because the database has no row for user 42.
+The database code can attach the ID. The service knows its component
+name. An older package between them adds the words <code>profile store</code>
+using <code>fmt.Errorf</code>. You want one record at the end of the request
+with all three pieces of information.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save <a href="https://raw.githubusercontent.com/tedla-brandsema/serrors/dcb1a5e6f16827bf44ef9c53df34b6299c02324a/examples/layers/main.go">main.go</a>
+and run <code>go run main.go</code>. The program uses <code>sql.ErrNoRows</code> to simulate
+the lookup. Only the request handler logs.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-text">{
+  &quot;level&quot;: &quot;ERROR&quot;,
+  &quot;msg&quot;: &quot;request failed&quot;,
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;path&quot;: &quot;/users/42&quot;,
+  &quot;error&quot;: {
+    &quot;component&quot;: &quot;user-service&quot;,
+    &quot;op&quot;: &quot;getUserProfile&quot;,
+    &quot;cause&quot;: {
+      &quot;via&quot;: &quot;profile store&quot;,
+      &quot;user_id&quot;: 42,
+      &quot;op&quot;: &quot;findUser&quot;,
+      &quot;cause&quot;: &quot;sql: no rows in result set&quot;
+    }
+  }
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<p>Read <code>error.cause.user_id</code> as instructions for following the nested
+objects. Open <code>error</code>, then <code>cause</code>, then look for <code>user_id</code>. The
+middle package's words appear under <code>via</code> next to the numeric ID.</p>
+<p>In <code>loadProfile</code>, change <code>&quot;profile store: %w&quot;</code> to <code>&quot;profile store: %v&quot;</code>.
+Save and run again. The outer <code>component</code> survives, but its <code>cause</code>
+is now the string <code>&quot;profile store: findUser: sql: no rows in result set&quot;</code>.
+The request path still contains 42. The searchable <code>user_id</code> field is
+gone because <code>%v</code> kept only the message. Restore <code>%w</code> to preserve both
+the field and the <a href="/projects/serrors/architecture.html#rendering-mixed-chains">original cause</a>.</p>
+<hr>
+<p><strong>Example 2 of 6</strong></p>
+<h2 id="decide-whether-to-retry">Decide whether to retry</h2>
+<p>A database that is temporarily unavailable might answer a second
+request. Retrying a lookup for a missing row is unlikely to help.
+Both errors come from <code>findUser</code>, so the operation name alone can't
+tell you whether to try again.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save <a href="https://raw.githubusercontent.com/tedla-brandsema/serrors/dcb1a5e6f16827bf44ef9c53df34b6299c02324a/examples/controlflow/main.go">main.go</a>
+and run <code>go run main.go</code>. The example allows at most two attempts.
+<code>errors.Is</code> checks whether the cause is the retryable error
+<code>errTransient</code>.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-text">{
+  &quot;level&quot;: &quot;WARN&quot;,
+  &quot;msg&quot;: &quot;retrying&quot;,
+  &quot;error&quot;: {
+    &quot;user_id&quot;: 42,
+    &quot;attempt&quot;: 1,
+    &quot;op&quot;: &quot;findUser&quot;,
+    &quot;cause&quot;: &quot;database unavailable&quot;
+  }
+}
+{
+  &quot;level&quot;: &quot;ERROR&quot;,
+  &quot;msg&quot;: &quot;request failed&quot;,
+  &quot;status&quot;: 404,
+  &quot;error&quot;: {
+    &quot;user_id&quot;: 42,
+    &quot;attempt&quot;: 2,
+    &quot;op&quot;: &quot;findUser&quot;,
+    &quot;cause&quot;: &quot;sql: no rows in result set&quot;
+  }
+}
+HTTP 404 Not Found
+</code></pre>
+<!-- raw HTML omitted -->
+<p>The first attempt produces a warning and a retry. The second returns
+<code>sql.ErrNoRows</code>. The program's <code>statusFor</code> function uses <code>errors.As</code>
+to find the first <code>*serrors.StructuredError</code> and maps <code>findUser</code> to
+404. That status is a choice made by this example.</p>
+<p>Change <code>if attempt == 1</code> to <code>if attempt &lt;= 2</code> and run again. Both
+attempts now fail with <code>database unavailable</code>. The example prints
+two retry warnings and still ends with 404, even though no third
+attempt runs and no lookup established that a row was missing.</p>
+<p>Keep both simulated failures in place and fix the two decisions.</p>
+<ol>
+<li>In <code>run</code>, change <code>if !errors.Is(err, errTransient) {</code> to
+<code>if !errors.Is(err, errTransient) || attempt == 2 {</code>. This stops
+the loop before a warning when no attempts remain.</li>
+<li>In <code>statusFor</code>, replace just the <code>return http.StatusNotFound</code> line
+under <code>case &quot;findUser&quot;:</code> with the following code.</li>
+</ol>
+<pre><code class="language-go">if errors.Is(err, sql.ErrNoRows) {
+	return http.StatusNotFound
+}
+return http.StatusServiceUnavailable
+</code></pre>
+<p>Save and run again. You should see one retry warning and a final line
+of <code>HTTP 503 Service Unavailable</code>. Restore <code>if attempt == 1</code> and run
+once more. The missing row still produces 404. This policy covers the
+two causes simulated here.</p>
+<hr>
+<p><strong>Example 3 of 6</strong></p>
+<h2 id="report-independent-failures">Report independent failures</h2>
+<p>An account form contains an incomplete email address, an empty name
+and an age below the minimum. Reporting just the first problem makes
+the person submit again to discover the next one. Each failure also
+needs its own <code>field</code> value.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save <a href="https://raw.githubusercontent.com/tedla-brandsema/serrors/dcb1a5e6f16827bf44ef9c53df34b6299c02324a/examples/validation/main.go">main.go</a>
+and run <code>go run main.go</code>. Each check creates a separate error.
+<code>errors.Join</code> gathers them, and one outer <code>Wrap</code> names the operation
+that failed.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-text">{
+  &quot;level&quot;: &quot;ERROR&quot;,
+  &quot;msg&quot;: &quot;validation failed&quot;,
+  &quot;error&quot;: {
+    &quot;form&quot;: &quot;signup&quot;,
+    &quot;op&quot;: &quot;createAccount&quot;,
+    &quot;cause&quot;: {
+      &quot;0&quot;: {
+        &quot;field&quot;: &quot;email&quot;,
+        &quot;op&quot;: &quot;checkEmail&quot;,
+        &quot;cause&quot;: &quot;not an address&quot;
+      },
+      &quot;1&quot;: {
+        &quot;field&quot;: &quot;name&quot;,
+        &quot;op&quot;: &quot;checkName&quot;,
+        &quot;cause&quot;: &quot;must not be empty&quot;
+      },
+      &quot;2&quot;: {
+        &quot;field&quot;: &quot;age&quot;,
+        &quot;submitted&quot;: 12,
+        &quot;op&quot;: &quot;checkAge&quot;,
+        &quot;cause&quot;: &quot;must be 18 or older&quot;
+      }
+    }
+  }
+}
+{
+  &quot;level&quot;: &quot;INFO&quot;,
+  &quot;msg&quot;: &quot;checks&quot;,
+  &quot;email_rejected&quot;: true,
+  &quot;name_rejected&quot;: true,
+  &quot;age_rejected&quot;: true
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<p>The age is in branch <code>2</code>. Only that branch carries <code>submitted</code>. The
+second record shows that <code>errors.Is</code> can still recognise each cause.</p>
+<p>Change <code>Name: &quot;&quot;</code> to <code>Name: &quot;Ada&quot;</code> and run again. The age moves to
+branch <code>1</code> and <code>name_rejected</code> becomes <code>false</code>. Use the field name to
+identify the input when giving feedback. The index depends on which
+checks failed.</p>
+<p>Now change <code>Email: &quot;ada&quot;</code> to <code>Email: &quot;ada@example.com&quot;</code> and <code>Age: 12</code>
+to <code>Age: 18</code>. Run again. The program finishes silently. With no
+failures <code>errors.Join</code> returns nil and the caller skips <code>Wrap</code>.
+The email check only looks for an at sign in this demonstration.</p>
+<hr>
+<p><strong>Example 4 of 6</strong></p>
+<h2 id="name-two-failures-in-one-record">Name two failures in one record</h2>
+<p>A save fails and the attempt to undo it loses its connection. An
+operator looking for failed rollbacks needs a stable place to look,
+even if the order in which the program reports the failures changes.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save this complete program as
+<code>main.go</code> and run <code>go run main.go</code>. It simulates both failures. The
+logger gets two named values. The code that checks the causes gets
+one joined error.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">package main
+
+import (
+	&quot;errors&quot;
+	&quot;fmt&quot;
+	&quot;log/slog&quot;
+	&quot;os&quot;
+
+	&quot;github.com/tedla-brandsema/serrors&quot;
+)
+
+func main() {
+	// Simulate a failed write followed by a failed rollback.
+	rejected := errors.New(&quot;write rejected&quot;)
+	disconnected := errors.New(&quot;connection lost&quot;)
+	writeErr := serrors.Wrap(&quot;save&quot;, rejected)
+	rollbackErr := serrors.Wrap(&quot;undo&quot;, disconnected)
+
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &amp;slog.HandlerOptions{
+		ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
+			if len(groups) == 0 &amp;&amp; a.Key == slog.TimeKey {
+				return slog.Attr{}
+			}
+			return a
+		},
+	}))
+	logger.Error(&quot;save failed&quot;,
+		slog.Any(&quot;write&quot;, serrors.Value(writeErr)),
+		slog.Any(&quot;rollback&quot;, serrors.Value(rollbackErr)),
+	)
+
+	joined := errors.Join(writeErr, rollbackErr)
+	fmt.Println(&quot;write failed:&quot;, errors.Is(joined, rejected))
+	fmt.Println(&quot;connection lost:&quot;, errors.Is(joined, disconnected))
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<!-- raw HTML omitted -->
+<pre><code class="language-text">{
+  &quot;level&quot;: &quot;ERROR&quot;,
+  &quot;msg&quot;: &quot;save failed&quot;,
+  &quot;write&quot;: {
+    &quot;op&quot;: &quot;save&quot;,
+    &quot;cause&quot;: &quot;write rejected&quot;
+  },
+  &quot;rollback&quot;: {
+    &quot;op&quot;: &quot;undo&quot;,
+    &quot;cause&quot;: &quot;connection lost&quot;
+  }
+}
+write failed: true
+connection lost: true
+</code></pre>
+<!-- raw HTML omitted -->
+<p>The log has separate <code>write.op</code> and <code>rollback.op</code> paths. Both checks
+succeed. Remove <code>rollbackErr</code> from the call to <code>errors.Join</code> so it reads
+<code>errors.Join(writeErr)</code>, then run again. The record still describes
+both failures. Only the last line changes to <code>connection lost: false</code>.
+The log describes the errors you passed to the logger, independently
+of what you returned to Go code.</p>
+<hr>
+<p><strong>Example 5 of 6</strong></p>
+<h2 id="redact-a-field-in-a-log">Redact a field in a log</h2>
+<p>An account registration fails because the address is already in use.
+You want to remove email addresses in one place, without relying on
+every caller to remember a particular message format.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save <a href="https://raw.githubusercontent.com/tedla-brandsema/serrors/dcb1a5e6f16827bf44ef9c53df34b6299c02324a/examples/redaction/main.go">main.go</a>
+and run <code>go run main.go</code>. Keep the fictional address in the example.
+The first record deliberately prints it in full.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-text">{
+  &quot;level&quot;: &quot;ERROR&quot;,
+  &quot;msg&quot;: &quot;signup failed&quot;,
+  &quot;built_with&quot;: &quot;fmt.Errorf&quot;,
+  &quot;error&quot;: &quot;createAccount: address ada@example.com already registered&quot;
+}
+{
+  &quot;level&quot;: &quot;ERROR&quot;,
+  &quot;msg&quot;: &quot;signup failed&quot;,
+  &quot;built_with&quot;: &quot;serrors&quot;,
+  &quot;error&quot;: {
+    &quot;email&quot;: &quot;sha256:b5fc85e5&quot;,
+    &quot;op&quot;: &quot;createAccount&quot;,
+    &quot;cause&quot;: &quot;address already registered&quot;
+  }
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<p>The same <code>ReplaceAttr</code> callback handles both records. In the first,
+the address is inside a message. The callback sees an attribute called
+<code>error</code>. In the second, it sees an attribute called <code>email</code> and
+replaces its value with a short hash. That hash is predictable and can
+collide. It only demonstrates that the handler found the field.</p>
+<p>To drop the field, replace <code>return slog.String(a.Key, hash(a.Value.String()))</code>
+with <code>return slog.Attr{}</code> and run again. The second record keeps the
+operation and cause but loses <code>email</code>. The first still exposes the
+address. Keep private data out of messages as well as fields you
+intend to publish.</p>
+<hr>
+<p><strong>Example 6 of 6</strong></p>
+<h2 id="limit-a-public-response">Limit a public response</h2>
+<p>A failed profile lookup needs to reach three audiences. An internal log
+needs a nested account of the failure. A tracing span, which records
+work done during a request, needs individual attributes. The client
+should receive a short explanation without the user ID or database
+message.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save <a href="https://raw.githubusercontent.com/tedla-brandsema/serrors/dcb1a5e6f16827bf44ef9c53df34b6299c02324a/examples/attrs/main.go">main.go</a>
+and run <code>go run main.go</code>. The span and response are both local examples.
+The span prints its fields and the response prints a JSON body.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-text">{
+  &quot;level&quot;: &quot;ERROR&quot;,
+  &quot;msg&quot;: &quot;request failed&quot;,
+  &quot;error&quot;: {
+    &quot;component&quot;: &quot;user-service&quot;,
+    &quot;op&quot;: &quot;getUserProfile&quot;,
+    &quot;cause&quot;: {
+      &quot;user_id&quot;: 42,
+      &quot;op&quot;: &quot;findUser&quot;,
+      &quot;cause&quot;: &quot;sql: no rows in result set&quot;
+    }
+  }
+}
+span GET /users/42
+  component=user-service
+  op=getUserProfile
+  cause.user_id=42
+  cause.op=findUser
+  cause.cause=sql: no rows in result set
+response {&quot;message&quot;:&quot;could not load profile&quot;,&quot;details&quot;:{&quot;cause.op&quot;:&quot;findUser&quot;,&quot;op&quot;:&quot;getUserProfile&quot;}}
+</code></pre>
+<!-- raw HTML omitted -->
+<p><img src="/projects/serrors/assets/consumers.svg" alt="The log and span carry the user ID. Only a fixed message and two approved operation names reach the response."></p>
+<p>The log receives <code>Value(err)</code>. The span receives <code>Attrs(err)</code> and
+includes <code>cause.user_id</code>. A filter on the logger won't change the span.
+Filter each destination separately.</p>
+<p>In <code>getUserProfile</code>, replace <code>serrors.Wrap(&quot;findUser&quot;,</code> with
+<code>serrors.Wrap(&quot;lookupAccount&quot;,</code>. Run again. The new name appears in
+the log and span. The response drops <code>cause.op</code> because the allowed
+name for that path is still <code>findUser</code>.</p>
+<p>The response builder checks both the exact path and the allowed value.
+A <a href="/projects/serrors/reference.html#key-collisions">dotted key can have more than one origin</a>.
+If operation names are internal, leave the details out and return
+only a public message.</p>

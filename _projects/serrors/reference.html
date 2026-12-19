@@ -1,0 +1,212 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "serrors · API reference"
+intro: "Use Wrap to add context to an error, Value to render a chain for structured logging and Attrs to read its fields without writing a log."
+project_nav: "nav-project.html"
+project_id: "serrors"
+project_name: "serrors"
+nav_label: "API reference"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/serrors"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/serrors"
+---
+<h1 id="api-reference">API reference</h1>
+<p>Use <code>Wrap</code> to add context to an error, <code>Value</code> to render a chain for
+structured logging and <code>Attrs</code> to read its fields without writing a log.</p>
+<h2 id="choose-a-call">Choose a call</h2>
+<p>The <a href="/projects/serrors/learn.html#add-serrors-to-your-program">Quickstart</a> uses
+<code>github.com/tedla-brandsema/serrors</code> v0.2.0 with Go 1.21 or newer.
+The package depends only on the standard library. See the <a href="https://pkg.go.dev/github.com/tedla-brandsema/serrors@v0.2.0">Go API</a>
+for full declarations and the <a href="/projects/serrors/cookbook.html">cookbook</a> for complete programs.</p>
+<table>
+<thead>
+<tr>
+<th>What you have</th>
+<th>What you need</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>An error and details known at this point</td>
+<td>Return both to the caller</td>
+<td><code>serrors.Wrap(op, err, fields...)</code></td>
+</tr>
+<tr>
+<td>A returned error</td>
+<td>Match a known cause or find a type</td>
+<td><code>errors.Is</code> or <code>errors.As</code></td>
+</tr>
+<tr>
+<td>A <code>*serrors.StructuredError</code></td>
+<td>Let the logger render it when needed</td>
+<td><code>slog.Any(&quot;error&quot;, err)</code></td>
+</tr>
+<tr>
+<td>An error that another package may have wrapped</td>
+<td>Preserve structured fields in a log</td>
+<td><code>slog.Any(&quot;error&quot;, serrors.Value(err))</code></td>
+</tr>
+<tr>
+<td>An error to pass to another system</td>
+<td>Get an ordered slice of typed fields</td>
+<td><code>serrors.Attrs(err)</code></td>
+</tr>
+<tr>
+<td>Independent failures</td>
+<td>Keep them individually matchable</td>
+<td><code>errors.Join(errs...)</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="construct-and-inspect">Construct and inspect</h2>
+<p><code>Wrap(op string, err error, fields ...slog.Attr) *StructuredError</code>
+always returns a new layer. Check <code>err != nil</code> before wrapping a
+failure. <code>Wrap(&quot;read&quot;, nil)</code> creates an error that prints <code>read</code> and
+has no cause. If you need a new cause, use <code>errors.New</code> and keep that
+value so callers can match it.</p>
+<p>The result exposes <code>Op string</code>, <code>Err error</code> and <code>Fields []slog.Attr</code>.
+<code>Fields</code> contains the supplied attributes for this layer only. Passing
+a slice with <code>fields...</code> shares its backing array. Treat the error and
+any data referenced by the fields as immutable once shared.</p>
+<table>
+<thead>
+<tr>
+<th>Method on <code>*StructuredError</code></th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Error() string</code></td>
+<td>Return <code>op: cause</code> or the operation alone if the cause is nil. The layer's attributes are omitted.</td>
+</tr>
+<tr>
+<td><code>Unwrap() error</code></td>
+<td>Original cause, which can itself be a join.</td>
+</tr>
+<tr>
+<td><code>LogValue() slog.Value</code></td>
+<td>Group of local attributes followed by <code>op</code> and, if present, <code>cause</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Use <code>errors.Is(err, target)</code> to match a known error. For a structured
+layer, declare <code>var layer *serrors.StructuredError</code> and call
+<code>errors.As(err, &amp;layer)</code>. Read <code>layer.Op</code> only if it returns true.
+This finds the <strong>first</strong> matching layer, which may be the outer operation.</p>
+<p>Both functions search joined branches. <code>errors.Unwrap</code> follows only a
+single-cause wrapper and stops at a join. See <a href="/projects/serrors/cookbook.html#report-independent-failures">independent failures</a>.</p>
+<h2 id="output-shapes">Output shapes</h2>
+<p><code>Value(err error) slog.Value</code> starts at the outermost error.
+<code>Attrs(err error) []slog.Attr</code> calls <code>Value</code> and walks the resulting
+group in order. Each nested group adds a path segment. A leaf retains
+its slog value, including its type. Neither call writes a log.</p>
+<table>
+<thead>
+<tr>
+<th>Input</th>
+<th><code>Value</code></th>
+<th><code>Attrs</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>nil</td>
+<td>Empty group, omitted by the standard slog handlers</td>
+<td>nil</td>
+</tr>
+<tr>
+<td>Plain error or entirely plain chain</td>
+<td>String containing the full message</td>
+<td>nil</td>
+</tr>
+<tr>
+<td>Structured error</td>
+<td>Group with its local fields, operation and optional cause</td>
+<td>Fields followed by <code>op</code> and any <code>cause</code> leaves</td>
+</tr>
+<tr>
+<td>Ordinary wrapper over a structured layer</td>
+<td>Group with <code>via</code> if the wrapper added text</td>
+<td><code>via</code> followed by the group's leaves</td>
+</tr>
+<tr>
+<td>Join at the top level</td>
+<td>Group with one entry per branch</td>
+<td>Paths such as <code>0.op</code> and <code>1.op</code> for structured children</td>
+</tr>
+<tr>
+<td>Join wrapped with <code>Wrap</code></td>
+<td>Branches nested inside <code>cause</code></td>
+<td>Paths such as <code>cause.0.field</code> and <code>cause.1.field</code></td>
+</tr>
+<tr>
+<td>Another type implementing <code>slog.LogValuer</code></td>
+<td>Its own <code>LogValue</code> result</td>
+<td>nil for a top-level value that isn't a group</td>
+</tr>
+</tbody>
+</table>
+<p>The outer key you pass to <code>slog.Any</code> belongs to the log record. For
+example, <code>error.cause.user_id</code> in the record becomes <code>cause.user_id</code>
+in <code>Attrs(err)</code>. The <a href="/projects/serrors/cookbook.html#limit-a-public-response">profile example</a>
+shows both outputs.</p>
+<p>Several ordinary wrappers contribute to one <code>via</code> string, outermost
+first. If a wrapper adds text around a scalar from another log valuer,
+the result groups <code>via</code> and <code>cause</code>. See the <a href="/projects/serrors/architecture.html#rendering-mixed-chains">rendering order</a>.</p>
+<h2 id="key-collisions">Key collisions</h2>
+<p><code>Operation.String()</code>, <code>Cause.String()</code> and <code>Via.String()</code> return <code>op</code>,
+<code>cause</code> and <code>via</code>. These <code>ErrAttr</code> constants name the reserved keys.
+An out-of-range value such as <code>ErrAttr(3)</code> formats as <code>unknown ErrAttr(3)</code>.</p>
+<p>When rendering each structured layer, serrors keeps the last value of
+a repeated key in its first position. It then prefixes a reserved
+caller key with <code>field_</code>. If that name is taken it tries suffixes
+starting at 2. The original <code>Fields</code> slice stays unchanged.</p>
+<p>In the <a href="https://github.com/tedla-brandsema/serrors/blob/main/docs/boundary_test.go">collision test</a>, the outer operation is
+<code>load</code> and its child operation is <code>read</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Caller input in order</th>
+<th>Flattened result</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>op=old</code>, <code>field_op=taken</code>, <code>op=new</code></td>
+<td><code>field_op2=new</code>, <code>field_op=taken</code></td>
+<td>The final <code>op</code> wins and <code>field_op</code> is occupied.</td>
+</tr>
+<tr>
+<td>A further field <code>cause.op=caller</code></td>
+<td>Both <code>cause.op=caller</code> and <code>cause.op=read</code></td>
+<td>A dot can be part of a field name or a path separator.</td>
+</tr>
+</tbody>
+</table>
+<p>Flattened keys can repeat. Converting the slice to a map can lose
+a value. A group returned by a different log valuer can also supply
+its own duplicate keys.</p>
+<h2 id="evaluation-time">Evaluation time</h2>
+<p>For a directly held <code>*StructuredError</code>, <code>slog.Any(&quot;error&quot;, err)</code>
+lets the standard handler defer rendering. A disabled log call avoids
+that work. An ordinary outer wrapper can hide the structured fields
+if you pass it directly.</p>
+<p><code>serrors.Value(err)</code> runs as part of evaluating the call arguments,
+even when the level is disabled. Guard expensive rendering with
+<code>logger.Enabled(ctx, level)</code> before building the value. The
+<a href="https://github.com/tedla-brandsema/serrors/blob/main/docs/boundary_test.go">evaluation test</a> checks the difference.</p>
+<p><code>Attrs</code> resolves values without running a handler's <code>ReplaceAttr</code>
+callback. If a field must be removed from a span or a response, apply
+that policy before sending the fields to that destination.</p>
+<h2 id="limits">Limits</h2>
+<p>Keep error chains acyclic. Deep chains can produce
+<code>serrors: chain truncated</code>. A wrapper whose <code>Error</code> method recurses
+through a cycle can exhaust the stack before traversal resumes.
+See <a href="https://github.com/tedla-brandsema/serrors/blob/main/KNOWN.md">known limitations</a> for how the depth budget applies
+to different calls.</p>

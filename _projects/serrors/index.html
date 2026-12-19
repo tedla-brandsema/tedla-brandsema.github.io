@@ -1,0 +1,63 @@
+---
+layout: code
+type: overview
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "serrors"
+intro: "serrors lets Go programs return the details of a failure as searchable fields. The caller can still recognise the original error and decide whether to log it."
+project_nav: "nav-project.html"
+project_id: "serrors"
+project_name: "serrors"
+nav_label: "Overview"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/serrors"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/serrors"
+software_schema: true
+---
+<h1 id="serrors-overview">serrors overview</h1>
+<p>serrors lets Go programs return the details of a failure as searchable
+fields. The caller can still recognise the original error and decide
+whether to log it.</p>
+<h2 id="introduction">Introduction</h2>
+<p>The code closest to a failure often has the best information about
+what went wrong. It knows which item it was processing and which
+operation failed. The code that called it knows something different.
+It knows whether a retry worked, whether the failure was expected and
+whether anyone needs to hear about it.</p>
+<p>Logging at the point of failure can produce a record for a problem
+the program recovers from. Waiting until the outcome is known avoids
+that noise, but important details can be buried in the error message
+by the time it reaches the caller.</p>
+<p>serrors lets each function attach what it knows to the error it
+returns. A number stays a number as the error travels through
+the program. The caller can handle a known
+cause using Go's standard error matching and, when a failure needs
+attention, produce a single record with the context collected along
+the way.</p>
+<h2 id="why-carry-fields-on-an-error">Why carry fields on an error?</h2>
+<p>A field has a name you can act on. You can search logs by a numeric
+identifier, remove an email address wherever that field occurs or
+send selected details to a tracing system. If the same information
+is embedded in prose, every consumer has to know how the message
+was worded.</p>
+<p>You can apply one policy to the records that pass through a logging
+handler. Your application still chooses which values to collect and
+what each destination may receive. Returning a structured error
+doesn't write a log, start a trace or publish data to a client.</p>
+<h2 id="when-to-adapt-the-design">When to adapt the design</h2>
+<p>If callers only need to recognise a failure, an ordinary Go error
+may be enough. Use serrors when they also need data about that
+particular occurrence. The package keeps each operation's fields
+together and nests its cause underneath. If your organisation already
+requires a different layout, the same Go interfaces can support a
+representation tailored to your system.</p>
+<p>Tedla Brandsema explains the motivation and the trade-offs in
+<a href="https://tedla.dev/writing/articles/structured-errors-in-go.html">Structured Errors in Go</a>.</p>
+<h2 id="where-to-go-next">Where to go next</h2>
+<ul>
+<li><a href="/projects/serrors/learn.html">Quickstart</a> shows how to identify a rejected row in an import while keeping the cause available to the caller.</li>
+<li><a href="/projects/serrors/architecture.html">Architecture</a> follows an error from the function that creates it to the code that decides what to emit.</li>
+<li><a href="/projects/serrors/cookbook.html">Cookbook</a> covers retries, multiple failures, redaction and public responses.</li>
+<li><a href="/projects/serrors/reference.html">API reference</a> explains what each call returns, how the fields are named and where information can be lost.</li>
+<li><a href="/projects/serrors/behaviour-before.html">Behaviour before v0.2</a> helps you recognise records written by the earlier API.</li>
+</ul>
