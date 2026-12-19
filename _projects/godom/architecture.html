@@ -1,0 +1,111 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "godom · Architecture"
+intro: "A search in godom returns pointers into the HTML tree you already own. Edits through any of the three packages affect that same tree."
+project_nav: "nav-project.html"
+project_id: "godom"
+project_name: "godom"
+nav_label: "Architecture"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/godom"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/godom"
+---
+<h1 id="godom-architecture">godom architecture</h1>
+<p>A search in godom returns pointers into the HTML tree you already own.
+Edits through any of the three packages affect that same tree.</p>
+<h2 id="introduction">Introduction</h2>
+<p>Suppose one part of a program finds links and another rewrites a menu.
+If each worked on a separate copy of the page, the program would have
+to reconcile the edits before it could render the result. Sharing the
+nodes makes the changes immediately available to both parts.</p>
+<p>There is a consequence for callers that keep search results. The list
+of matches records what the search found at that moment. The nodes in
+the list can still change. Knowing which of those two things you need
+helps you decide when to search again or make a copy.</p>
+<h2 id="from-input-to-output">From input to output</h2>
+<p>In the <a href="/projects/godom/learn.html">Quickstart</a>, a menu and a footer contain identical
+links to <code>/docs</code>. Only the menu link should identify the current page.</p>
+<ol>
+<li><code>html.Parse</code> reads the markup and constructs a document. Each link
+has its own node. Following their parent pointers leads to different
+parts of the tree.</li>
+<li><a href="https://github.com/tedla-brandsema/godom/blob/main/traverse.go">FindNodes</a> visits descendants in document order.
+The <a href="https://github.com/tedla-brandsema/godom/blob/main/match.go">matcher</a> checks the tag and destination, then
+follows the parents to find a <code>nav</code> ancestor. Both links pass
+the first two checks. Only the menu link passes the third.</li>
+<li>The caller checks that the result has exactly one entry.
+<a href="https://github.com/tedla-brandsema/godom/blob/main/attr.go">SetAttr</a> updates that node's attributes. Nothing has
+been written to a file.</li>
+<li><a href="https://github.com/tedla-brandsema/godom/blob/main/render.go">InnerHTML</a> renders the contents of the body from the
+current tree. That string contains the new attribute. The original
+input string still contains the original markup.</li>
+</ol>
+<p>Parsing, searching and rendering are separate operations. If your
+application already has an <code>*html.Node</code>, you can start at step 2.
+If all you need is a list of destinations, read the matching attributes
+and skip the edit and rendering steps.</p>
+<h2 id="package-boundaries">Package boundaries</h2>
+<p>The root package, <code>dom</code>, provides the searches, edits and rendering
+above. Two optional packages build on it. <code>css</code> compiles a selector
+into a Go matching function. <code>webdom</code> provides methods familiar from
+JavaScript and uses both packages internally.</p>
+<p><img src="/projects/godom/assets/packages.svg" alt="webdom uses css for selectors and dom for operations. css produces a matcher that dom can use on existing HTML nodes."></p>
+<p>A <code>dom.Matcher</code> answers a yes-or-no question about one node. The
+function that walks the tree decides which nodes to ask about. You can
+therefore replace a hand-written condition with a CSS selector without
+changing your traversal or making a second tree.</p>
+<h2 id="one-tree-two-apis">One tree, two APIs</h2>
+<p><a href="https://github.com/tedla-brandsema/godom/blob/main/webdom/document.go">webdom.Parse</a> calls <code>html.Parse</code>. Its <code>Document</code>,
+<a href="https://github.com/tedla-brandsema/godom/blob/main/webdom/element.go">Element</a> and <code>Text</code> types give the corresponding
+nodes methods. For an element, <code>webdom.AsElement(n).HTMLNode() == n</code>.
+For a text node or nil, <code>AsElement</code> returns nil.</p>
+<p>Imagine a navigation menu containing one Docs link and an empty sidebar.
+A search with <code>links := dom.FindNodes(nav, dom.ByTag(&quot;a&quot;))</code> returns
+the link. You keep that result in <code>links</code>, then move the anchor to
+the sidebar with <code>dom.MoveNode</code>.</p>
+<p><img src="/projects/godom/assets/move.svg" alt="The saved link now has aside as its parent. The same pointer still reaches it even though a new search under nav finds nothing."></p>
+<p><code>links[0]</code> still refers to the same anchor. Its parent is now <code>aside</code>.
+Search the menu again to learn what it contains now. If you also need
+the original subtree, call <code>CloneDeep</code> <strong>before</strong> editing. The
+<a href="https://github.com/tedla-brandsema/godom/blob/main/docs/architecture_test.go">identity test</a> checks both outcomes.</p>
+<h2 id="who-decides-what-matches">Who decides what matches?</h2>
+<p><a href="https://github.com/tedla-brandsema/godom/blob/main/traverse.go">FindNodes</a> excludes the starting node. <code>Walk</code> includes
+it and lets you skip a branch. <code>Closest</code> starts with the node and
+follows its parents. Choose a traversal based on which nodes can be
+answers to your question.</p>
+<p>A matcher can inspect nodes outside that set. For example, when you
+search inside a menu for <code>nav a</code>, the menu itself is outside the list
+of candidates. The <a href="https://github.com/tedla-brandsema/godom/blob/main/css/match.go">selector matcher</a> can still use
+it as an ancestor to establish that the anchor qualifies.</p>
+<h3 id="template-contents">Template contents</h3>
+<p>The parser stores template contents as child nodes. A <code>dom.FindNodes</code>
+search for links sees both Draft and Live in this fragment.</p>
+<pre><code class="language-html">&lt;template&gt;&lt;a&gt;Draft&lt;/a&gt;&lt;/template&gt;&lt;a&gt;Live&lt;/a&gt;
+</code></pre>
+<p>A <a href="https://github.com/tedla-brandsema/godom/blob/main/webdom/webdom.go">webdom document query</a> for <code>a</code> skips template
+contents and finds only Live. On the <a href="/projects/godom/reference.html#unreleased-on-main">development version</a>,
+<code>template:has(a)</code> can still match the template itself. The query visits
+the template, then its matcher looks inside it. The <a href="https://github.com/tedla-brandsema/godom/blob/main/docs/architecture_test.go">boundary tests</a>
+cover this distinction.</p>
+<h2 id="editing-the-tree">Editing the tree</h2>
+<p><a href="https://github.com/tedla-brandsema/godom/blob/main/manipulate.go">MoveNode</a> checks the destination, insertion point and
+ancestry before detaching a node. Trying to move a list inside one of
+its own items would create a cycle. The operation returns <code>false</code> and
+leaves the list in place. <a href="https://github.com/tedla-brandsema/godom/blob/main/convenience.go">Bulk appends and prepends</a>
+can succeed for some nodes while skipping others.</p>
+<p>Collect matches before moving or removing them. <code>Walk</code> follows the current
+links, so detaching the node being visited can disrupt traversal. A slice
+from <code>FindNodes</code> gives you a stable list to iterate while making edits.</p>
+<h2 id="text-markup-and-rendering">Text, markup and rendering</h2>
+<p>The <a href="/projects/godom/cookbook.html#choose-a-direct-link">direct link recipe</a> adds a class
+through <code>webdom</code> and changes the label through <code>dom</code>. The anchor keeps
+its identity. <code>SetText</code> detaches the old text node and creates a new
+one containing a literal ampersand.</p>
+<p><img src="/projects/godom/assets/mutation.svg" alt="Both edits reach the same link. Its label contains a literal ampersand that becomes an HTML entity when rendered."></p>
+<p>Use <a href="https://github.com/tedla-brandsema/godom/blob/main/render.go">SetInnerHTML</a> to parse a fragment in the destination
+element's context. Use <code>SetText</code> for a literal label. <code>RenderNode</code>
+includes the element itself and <code>InnerHTML</code> returns the contents.
+Neither operation <a href="/projects/godom/reference.html#untrusted-input">sanitizes input</a>.</p>

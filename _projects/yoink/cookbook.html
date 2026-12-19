@@ -1,0 +1,934 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Yoink · Cookbook"
+intro: "Choose an example to assemble a document, quote a passage, extend Yoink in Go or diagnose an unexpected result."
+project_nav: "nav-project.html"
+project_id: "yoink"
+project_name: "Yoink"
+nav_label: "Cookbook"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/yoink"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/yoink"
+---
+<h1 id="cookbook">Cookbook</h1>
+<p><a href="#find-an-example">Choose an example</a> to assemble a document, quote a
+passage, extend Yoink in Go or diagnose an unexpected result.</p>
+<h2 id="introduction">Introduction</h2>
+<p>Which part of your document changes independently of the rest? That
+question helps you decide what to put in a separate file and how to
+bring it back into the document.</p>
+<ul>
+<li><strong>Different documents share a source.</strong> A teacher preparing two handouts can
+<a href="#assemble-a-document-from-two-files">assemble the full poem</a> from
+separate files and <a href="#select-a-passage">quote a stanza</a> from one of
+them. Both handouts pick up corrections when regenerated.</li>
+<li><strong>The passage moves.</strong> If the code above a constant changes often,
+<a href="#quote-named-regions-from-source-code">select a named region</a> so
+the documentation follows the constant as it moves.</li>
+<li><strong>A section has its own inputs.</strong> A release announcement might
+belong to a section shared across reports. <a href="#build-release-notes-with-nested-includes">Follow nested includes</a>
+to bring that section and its contents into the finished document.</li>
+<li><strong>The text must be computed.</strong> A <a href="#add-a-command">custom Go command</a>
+can generate a greeting or count occurrences while Yoink reads the document.</li>
+</ul>
+<h3 id="prerequisites">Prerequisites</h3>
+<p>Choose an example first. Unless it explicitly builds on another one,
+start in a fresh folder so files from a previous run cannot affect the result.</p>
+<ul>
+<li><strong>Command-line (CLI) examples</strong>. <a href="/projects/yoink/installation.html#open-a-terminal">Open a terminal in a new folder</a>.
+If <code>yoink -h</code> prints <code>Usage:</code>, use the <strong>Installed</strong> row.
+Otherwise <a href="/projects/yoink/installation.html#choose-a-download">download Yoink</a> or copy the
+executable from the Quickstart into this folder. Run <code>./yoink -h</code> on
+Linux or macOS, or <code>.\yoink.exe -h</code> in PowerShell. Once you see <code>Usage:</code>,
+use the download row for your system. Run only the commands in your row.</li>
+<li><strong>Go examples</strong>. <a href="/projects/yoink/installation.html#open-a-terminal">Open a terminal in a new folder</a>.
+Run <code>go version</code> and check for <a href="https://go.dev/dl/">Go 1.24.4 or newer</a>.
+You'll need internet access to add the library. You can skip the CLI download.
+For each standalone example, run the Go commands one at a time.
+<code>go mod init</code> creates a module in the current folder. <code>go get</code> adds
+Yoink to it. <code>go run</code> builds and runs the named program. If a folder
+already has a <code>go.mod</code> file, skip <code>go mod init</code>.</li>
+</ul>
+<p>Right-click each data link and choose <strong>Save Link As</strong>. Save the files in
+your working folder with the names shown. Use <code>ls</code> to check for unexpected
+extensions such as <code>.txt.txt</code>. For Go programs, save the code shown here
+under the filename used in the command. The linked repository programs
+show how to run from a checkout. The versions below accept the files
+in your working folder.</p>
+<h2 id="find-an-example">Find an example</h2>
+<ol>
+<li><a href="#assemble-a-document-from-two-files">Assemble a document from two files</a></li>
+<li><a href="#write-a-composed-document">Write a composed document</a></li>
+<li><a href="#compose-a-file-in-go">Compose a file in Go</a></li>
+<li><a href="#include-a-remote-section">Include a remote section</a></li>
+<li><a href="#select-a-passage">Select a passage</a></li>
+<li><a href="#rearrange-lines-without-changing-the-source">Rearrange lines without changing the source</a></li>
+<li><a href="#quote-named-regions-from-source-code">Quote named regions from source code</a></li>
+<li><a href="#add-a-command">Add a command</a></li>
+<li><a href="#read-local-files-in-a-custom-parser">Read local files in a custom parser</a></li>
+<li><a href="#build-release-notes-with-nested-includes">Build release notes with nested includes</a></li>
+<li><a href="#diagnose-an-unfinished-report">Diagnose an unfinished report</a></li>
+<li><a href="#combine-sections-at-different-depths">Combine sections at different depths</a></li>
+</ol>
+<hr>
+<p><strong>Example 1 of 12</strong></p>
+<h2 id="assemble-a-document-from-two-files">Assemble a document from two files</h2>
+<p><a href="#prerequisites">CLI setup</a></p>
+<p>Suppose you want to publish Shakespeare’s <em>Sonnet 18</em> in full and also quote
+parts of it elsewhere. Keep the verses in two files. Let each document
+choose the passages and the order in which they appear.</p>
+<p>Save these three files side by side or copy the text below.</p>
+<p><strong><a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/quatrains.txt">quatrains.txt</a></strong> contains the first twelve lines.</p>
+<pre><code class="language-text">Shall I compare thee to a summer’s day?
+Thou art more lovely and more temperate:
+Rough winds do shake the darling buds of May,
+And summer’s lease hath all too short a date;
+
+Sometime too hot the eye of heaven shines,
+And often is his gold complexion dimm'd;
+And every fair from fair sometime declines,
+By chance or nature’s changing course untrimm'd;
+
+But thy eternal summer shall not fade,
+Nor lose possession of that fair thou ow’st;
+Nor shall death brag thou wander’st in his shade,
+When in eternal lines to time thou grow’st:
+</code></pre>
+<p><strong><a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/couplet.txt">couplet.txt</a></strong> contains the closing two.</p>
+<pre><code class="language-text">So long as men can breathe or eyes can see,
+So long lives this, and this gives life to thee.
+</code></pre>
+<p><strong><a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/sonnet.txt">sonnet.txt</a></strong> is the document you give to Yoink.
+It supplies the title, byline and spacing. Each line starting with
+<code>.yoink</code> names a file to insert at that position.</p>
+<pre><code class="language-text">Sonnet 18: Shall I compare thee to a summer’s day?
+By William Shakespeare
+
+.yoink quatrains.txt
+
+.yoink couplet.txt
+</code></pre>
+<p>Assemble the poem and compare the result with <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/complete.txt">complete.txt</a>.</p>
+<table>
+<thead>
+<tr>
+<th>How you run Yoink</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux or macOS download</td>
+<td><code>./yoink sonnet.txt</code></td>
+</tr>
+<tr>
+<td>Windows PowerShell download</td>
+<td><code>.\yoink.exe sonnet.txt</code></td>
+</tr>
+<tr>
+<td>Installed</td>
+<td><code>yoink sonnet.txt</code></td>
+</tr>
+</tbody>
+</table>
+<p>The terminal should show the title and all fourteen lines in order.
+Yoink looks for both files beside <code>sonnet.txt</code>, even when you run
+the command from another folder and give it a path to <code>sonnet.txt</code>.</p>
+<pre><code class="language-text">Sonnet 18: Shall I compare thee to a summer’s day?
+By William Shakespeare
+
+Shall I compare thee to a summer’s day?
+Thou art more lovely and more temperate:
+Rough winds do shake the darling buds of May,
+And summer’s lease hath all too short a date;
+
+Sometime too hot the eye of heaven shines,
+And often is his gold complexion dimm'd;
+And every fair from fair sometime declines,
+By chance or nature’s changing course untrimm'd;
+
+But thy eternal summer shall not fade,
+Nor lose possession of that fair thou ow’st;
+Nor shall death brag thou wander’st in his shade,
+When in eternal lines to time thou grow’st:
+
+So long as men can breathe or eyes can see,
+So long lives this, and this gives life to thee.
+</code></pre>
+<hr>
+<p><strong>Example 2 of 12</strong></p>
+<h2 id="write-a-composed-document">Write a composed document</h2>
+<p><a href="#prerequisites">CLI setup</a></p>
+<p>To share a finished poem with someone who doesn't use Yoink, produce
+one file with all the verses in it. Save <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/sonnet.txt">sonnet.txt</a>, <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/quatrains.txt">quatrains.txt</a>, <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/couplet.txt">couplet.txt</a> together in your working folder.
+Put <code>-o published.txt</code> before the input filename. This writes the poem
+to <code>published.txt</code> and keeps the instructions in <code>sonnet.txt</code> for the
+next run. An existing <code>published.txt</code> will be replaced.</p>
+<table>
+<thead>
+<tr>
+<th>How you run Yoink</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux or macOS download</td>
+<td><code>./yoink -o published.txt sonnet.txt</code></td>
+</tr>
+<tr>
+<td>Windows PowerShell download</td>
+<td><code>.\yoink.exe -o published.txt sonnet.txt</code></td>
+</tr>
+<tr>
+<td>Installed</td>
+<td><code>yoink -o published.txt sonnet.txt</code></td>
+</tr>
+</tbody>
+</table>
+<p>On success, the terminal stays quiet. Open <code>published.txt</code> and look for the
+whole poem. Change the title in <code>sonnet.txt</code> and run the command again. The new
+title appears in <code>published.txt</code>. Both source files still contain just the
+verses.</p>
+<hr>
+<p><strong>Example 3 of 12</strong></p>
+<h2 id="compose-a-file-in-go">Compose a file in Go</h2>
+<p><a href="#prerequisites">Go setup</a></p>
+<p>Suppose your application needs to send a poem in an email. You want
+the finished text in memory so you can pass it to the mailer.
+<code>yoink.Parse</code> returns a string. This program prints that string so
+you can inspect it before using it elsewhere.</p>
+<p>Save <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/sonnet.txt">sonnet.txt</a>,
+<a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/quatrains.txt">quatrains.txt</a> and
+<a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/couplet.txt">couplet.txt</a> in your working folder.
+Save this version of the <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/main.go">sample program</a>
+as <code>sonnet.go</code> beside the three files.</p>
+<p>The open file supplies the text. Its name tells Yoink where to look for
+the other two files. The program also sets a 30-second deadline so it
+can cancel work if a source takes too long to respond.</p>
+<pre><code class="language-go">// Run with go run sonnet.go sonnet.txt beside the downloaded files.
+package main
+
+import (
+	&quot;context&quot;
+	&quot;fmt&quot;
+	&quot;log&quot;
+	&quot;os&quot;
+	&quot;time&quot;
+
+	&quot;github.com/tedla-brandsema/yoink&quot;
+)
+
+func main() {
+	name := &quot;examples/sonnet/sonnet.txt&quot;
+	if len(os.Args) &gt; 1 {
+		name = os.Args[1]
+	}
+	file, err := os.Open(name)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer file.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	text, err := yoink.Parse(ctx, file, name)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(text)
+}
+</code></pre>
+<p>Run these commands in the folder containing <code>sonnet.go</code>. Skip the first
+if you already have a <code>go.mod</code>.</p>
+<pre><code class="language-sh">go mod init example.com/poem
+go get github.com/tedla-brandsema/yoink@v0.2.0
+go run sonnet.go sonnet.txt
+</code></pre>
+<p>Compare the output with <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/complete.txt">complete.txt</a>. To quote just the second stanza, save
+<a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/excerpt.txt">excerpt.txt</a> in the same folder and run
+<code>go run sonnet.go excerpt.txt</code>. You should see “From Sonnet 18” and
+four lines. Only the input changed.</p>
+<hr>
+<p><strong>Example 4 of 12</strong></p>
+<h2 id="include-a-remote-section">Include a remote section</h2>
+<p><a href="#prerequisites">CLI setup</a></p>
+<p>If another project maintains the verses, you can read them directly
+from its repository. Save <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/remote.txt">remote.txt</a>
+in your working folder. Its two includes use GitHub URLs that name a
+specific commit. That keeps the reading sheet reproducible. Later
+edits in the other repository only reach your sheet when you change
+the URLs to a newer revision and rerun Yoink.</p>
+<pre><code class="language-text">Sonnet 18: Shall I compare thee to a summer’s day?
+By William Shakespeare
+
+.yoink https://raw.githubusercontent.com/tedla-brandsema/examples/09ac204cfe3066571ed3d2cc659c1a87a1ba9caf/yoink/1_local/data/sonnet-18-quatrains.txt
+
+.yoink https://raw.githubusercontent.com/tedla-brandsema/examples/09ac204cfe3066571ed3d2cc659c1a87a1ba9caf/yoink/1_local/data/sonnet-18-rhyming-couplet.txt
+</code></pre>
+<p>With network access, run the CLI using only the downloaded file.</p>
+<table>
+<thead>
+<tr>
+<th>How you run Yoink</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux or macOS download</td>
+<td><code>./yoink remote.txt</code></td>
+</tr>
+<tr>
+<td>Windows PowerShell download</td>
+<td><code>.\yoink.exe remote.txt</code></td>
+</tr>
+<tr>
+<td>Installed</td>
+<td><code>yoink remote.txt</code></td>
+</tr>
+</tbody>
+</table>
+<p>Look for the complete poem ending in “So long lives this, and this gives
+life to thee.” If you see an HTTP error, open the URL in the error to
+check whether the file is reachable.</p>
+<p>To edit the opening verses locally while still fetching the couplet,
+save <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/quatrains.txt">quatrains.txt</a> beside <code>remote.txt</code>.
+In <code>remote.txt</code>, replace the <strong>first</strong> directive with <code>.yoink quatrains.txt</code>.
+Edit the first verse in the local file and repeat the command. Only the
+opening should change.</p>
+<p>If you have the <a href="#compose-a-file-in-go">Go example</a> set up, put
+<code>remote.txt</code> beside <code>sonnet.go</code> and run <code>go run sonnet.go remote.txt</code>.
+For the mixed version, copy your edited <code>quatrains.txt</code> there too.</p>
+<p>For nested remote files, the final URL after redirects determines the base
+for child paths. See <a href="/projects/yoink/reference.html#depth-and-source-locations">source locations</a>
+and <a href="/projects/yoink/reference.html#composition-and-resource-boundaries">access considerations</a>.</p>
+<hr>
+<p><strong>Example 5 of 12</strong></p>
+<h2 id="select-a-passage">Select a passage</h2>
+<p><a href="#prerequisites">CLI setup</a></p>
+<p>To print just the second stanza for a reading sheet, save <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/excerpt.txt">excerpt.txt</a> beside <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/quatrains.txt">quatrains.txt</a>. The numbers after the filename select the first and last lines to copy.</p>
+<pre><code class="language-text">From Sonnet 18
+
+.yoink quatrains.txt 6,9
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>How you run Yoink</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux or macOS download</td>
+<td><code>./yoink excerpt.txt</code></td>
+</tr>
+<tr>
+<td>Windows PowerShell download</td>
+<td><code>.\yoink.exe excerpt.txt</code></td>
+</tr>
+<tr>
+<td>Installed</td>
+<td><code>yoink excerpt.txt</code></td>
+</tr>
+</tbody>
+</table>
+<p>Compare the result with <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/selected.txt">selected.txt</a>. The first quatrain occupies lines 1 through 4. The blank line counts as
+line 5. The address <code>6,9</code> includes both endpoints.</p>
+<pre><code class="language-text">From Sonnet 18
+
+Sometime too hot the eye of heaven shines,
+And often is his gold complexion dimm'd;
+And every fair from fair sometime declines,
+By chance or nature’s changing course untrimm'd;
+</code></pre>
+<p>If the source gains a preface, those line numbers will point at the wrong
+passage. <a href="#rearrange-lines-without-changing-the-source">Select by markers</a>
+when the source is likely to change.</p>
+<h3 id="update-two-documents-with-one-edit">Update two documents with one edit</h3>
+<p>Start with the <a href="#select-a-passage">reading sheet</a>. Keep <code>excerpt.txt</code>
+and <code>quatrains.txt</code> together and add
+<a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/sonnet.txt">sonnet.txt</a> and
+<a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/couplet.txt">couplet.txt</a> there. You now have a
+reading sheet and a full poem that both draw from <code>quatrains.txt</code>.
+The reading sheet selects four lines. The poem uses the entire file.</p>
+<p>Run the pair of commands for your setup, one at a time. The first
+prints the full poem. The second prints the reading sheet.</p>
+<table>
+<thead>
+<tr>
+<th>How you run Yoink</th>
+<th>Full poem</th>
+<th>Reading sheet</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux or macOS download</td>
+<td><code>./yoink sonnet.txt</code></td>
+<td><code>./yoink excerpt.txt</code></td>
+</tr>
+<tr>
+<td>Windows PowerShell download</td>
+<td><code>.\yoink.exe sonnet.txt</code></td>
+<td><code>.\yoink.exe excerpt.txt</code></td>
+</tr>
+<tr>
+<td>Installed</td>
+<td><code>yoink sonnet.txt</code></td>
+<td><code>yoink excerpt.txt</code></td>
+</tr>
+</tbody>
+</table>
+<p>Suppose you're preparing an edition with modernized spelling.
+In <code>quatrains.txt</code>, change <code>dimm'd</code> to <code>dimmed</code> on line 7 and save it.
+Run both commands again. Look for <code>complexion dimmed</code> in both results.
+The titles still differ, and the reading sheet still contains only
+four lines of verse. All you edited was <code>quatrains.txt</code>.</p>
+<p>If you save the results to files, <a href="#write-a-composed-document">rebuild both files</a>
+after a change. An earlier output stays as it was until you regenerate it.</p>
+<hr>
+<p><strong>Example 6 of 12</strong></p>
+<h2 id="rearrange-lines-without-changing-the-source">Rearrange lines without changing the source</h2>
+<p><a href="#prerequisites">CLI setup</a></p>
+<p>For a classroom exercise, put the second quatrain first, insert the
+couplet, then read the third and first quatrains. Keep the original poem
+in order and make the reading order a property of the exercise.</p>
+<p>Save <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/stanzas.txt">stanzas.txt</a>, <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/couplet.txt">couplet.txt</a>, <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/remix.txt">remix.txt</a> together.
+Open <code>stanzas.txt</code>, a copy of the quatrains
+with a pair of unique markers around each one. The second looks like this.</p>
+<pre><code class="language-text">#START stanza-2 OMIT
+Sometime too hot the eye of heaven shines,
+And often is his gold complexion dimm'd;
+And every fair from fair sometime declines,
+By chance or nature’s changing course untrimm'd;
+#END stanza-2 OMIT
+</code></pre>
+<p>The file <code>remix.txt</code> selects the passages
+in reading order.</p>
+<pre><code class="language-text">Sonnet 18: Shall I compare thee to a summer’s day?
+By William Shakespeare
+
+.yoink stanzas.txt /START stanza-2/,/END stanza-2/
+
+.yoink couplet.txt
+
+.yoink stanzas.txt /START stanza-3/,/END stanza-3/
+
+.yoink stanzas.txt /START stanza-1/,/END stanza-1/
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>How you run Yoink</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux or macOS download</td>
+<td><code>./yoink remix.txt</code></td>
+</tr>
+<tr>
+<td>Windows PowerShell download</td>
+<td><code>.\yoink.exe remix.txt</code></td>
+</tr>
+<tr>
+<td>Installed</td>
+<td><code>yoink remix.txt</code></td>
+</tr>
+</tbody>
+</table>
+<p>Compare with <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/sonnet/remixed.txt">remixed.txt</a>. Read <code>/START stanza-2/,/END stanza-2/</code> as two searches. The first finds
+the opening marker. The comma starts the second search after that match.
+Yoink rounds the selection out to full lines, including both markers.
+Neither pattern needs to match the whole line. The <code>#</code> is just text.
+The final <code>OMIT</code> has a separate job. It tells Yoink to discard each
+marker line after selecting the passage.</p>
+<pre><code class="language-text">Sonnet 18: Shall I compare thee to a summer’s day?
+By William Shakespeare
+
+Sometime too hot the eye of heaven shines,
+And often is his gold complexion dimm'd;
+And every fair from fair sometime declines,
+By chance or nature’s changing course untrimm'd;
+
+So long as men can breathe or eyes can see,
+So long lives this, and this gives life to thee.
+
+But thy eternal summer shall not fade,
+Nor lose possession of that fair thou ow’st;
+Nor shall death brag thou wander’st in his shade,
+When in eternal lines to time thou grow’st:
+
+Shall I compare thee to a summer’s day?
+Thou art more lovely and more temperate:
+Rough winds do shake the darling buds of May,
+And summer’s lease hath all too short a date;
+</code></pre>
+<p>Remove <code> OMIT</code> from the two markers around stanza 2 and run the same file.
+Both marker lines now appear around the opening verse. A space after
+<code>OMIT</code> also keeps the line. See the <a href="/projects/yoink/reference.html#directives-and-addresses">address reference</a>.</p>
+<hr>
+<p><strong>Example 7 of 12</strong></p>
+<h2 id="quote-named-regions-from-source-code">Quote named regions from source code</h2>
+<p><a href="#prerequisites">CLI setup</a></p>
+<p>Line numbers drift as a file grows. If you own the source, put stable,
+distinct names in ordinary comments. Save <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/testdata/guide/settings.go">settings.go</a> and <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/testdata/guide/regions.txt">regions.txt</a> together.
+The file <code>settings.go</code>
+declares retries first and workers second. The worker section looks like this.</p>
+<pre><code class="language-go">// START workers OMIT
+const Workers = 8
+
+// END workers OMIT
+</code></pre>
+<p><code>START</code> and <code>END</code> are words we chose. The <code>//</code> prefix makes each marker
+a Go comment. A shell script could use <code>#</code>. The regular expressions only
+need to match the identifying part of each line.</p>
+<p>The document <code>regions.txt</code> quotes the two regions
+in the opposite order.</p>
+<pre><code class="language-text">.yoink settings.go /START workers/,/END workers/
+.yoink settings.go /START retries/,/END retries/
+</code></pre>
+<p>Run the document through Yoink.</p>
+<table>
+<thead>
+<tr>
+<th>How you run Yoink</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux or macOS download</td>
+<td><code>./yoink regions.txt</code></td>
+</tr>
+<tr>
+<td>Windows PowerShell download</td>
+<td><code>.\yoink.exe regions.txt</code></td>
+</tr>
+<tr>
+<td>Installed</td>
+<td><code>yoink regions.txt</code></td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-go">const Workers = 8
+const Retries = 3
+</code></pre>
+<p>Yoink first rounds each match out to whole lines, including the comment
+prefix. Then it removes lines ending in <code>OMIT</code>. If you want the comments
+to appear too, remove <code> OMIT</code> from both worker comments and repeat
+the command. The addresses still match the words in the comments.</p>
+<p>This cookbook uses the same two addresses to include the constants directly
+from the Go source. Change <code>const Workers = 8</code> to <code>const Workers = 12</code> in <code>settings.go</code>
+and run the command again. The first constant changes and <code>Retries</code> stays at three.</p>
+<hr>
+<p><strong>Example 8 of 12</strong></p>
+<h2 id="add-a-command">Add a command</h2>
+<p><a href="#prerequisites">Go setup</a></p>
+<p>Imagine preparing a welcome letter for review. You need to greet the
+recipient by name and tell the reviewer which lines need attention.
+Define <code>.hello</code> to produce the greeting and put <code>.count</code> wherever you
+want a line number. The reviewer also needs the total number of marks.</p>
+<p>Save <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/commands/welcome.txt">welcome.txt</a> in your working folder. Save the program below as <code>commands.go</code> there. This version adapts the <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/commands/main.go">checkout example</a> to accept a filename.
+Check that <code>welcome.txt</code> contains these three lines.</p>
+<pre><code class="language-text">.hello Ada
+.count
+.count
+</code></pre>
+<p>The standard CLI does not know these names. The program below registers
+them before calling <code>yoink.Parse</code>.
+The greeting needs only the current line. The two <code>.count</code> commands
+share a counter. For each one, the callback returns the source line
+number. The program prints the total after both have finished.</p>
+<pre><code class="language-go">// Run with go run commands.go welcome.txt beside the downloaded files.
+package main
+
+import (
+	&quot;context&quot;
+	&quot;fmt&quot;
+	&quot;log&quot;
+	&quot;os&quot;
+	&quot;strconv&quot;
+	&quot;strings&quot;
+	&quot;sync/atomic&quot;
+
+	&quot;github.com/tedla-brandsema/yoink&quot;
+)
+
+type counter struct{ calls atomic.Int64 }
+
+func (c *counter) Parse(_ string, line int, _ string) (string, error) {
+	c.calls.Add(1)
+	return &quot;Source line &quot; + strconv.Itoa(line), nil
+}
+
+func main() {
+	yoink.RegisterParserFunc(&quot;hello&quot;, func(_ string, _ int, input string) (string, error) {
+		return &quot;Hello, &quot; + strings.TrimSpace(strings.TrimPrefix(input, &quot;.hello&quot;)) + &quot;!&quot;, nil
+	})
+	c := new(counter)
+	yoink.RegisterParser(&quot;count&quot;, c)
+	name := &quot;examples/commands/welcome.txt&quot;
+	if len(os.Args) &gt; 1 {
+		name = os.Args[1]
+	}
+	input, err := os.Open(name)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer input.Close()
+	result, err := yoink.Parse(context.Background(), input, name)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(result)
+	fmt.Println(&quot;Calls:&quot;, c.calls.Load())
+}
+</code></pre>
+<p>With Go 1.24.4 or newer and internet access, run the following commands.
+If the folder already has a <code>go.mod</code>, skip the first line.</p>
+<pre><code class="language-sh">go mod init example.com/welcome
+go get github.com/tedla-brandsema/yoink@v0.2.0
+go run commands.go welcome.txt
+</code></pre>
+<pre><code class="language-text">Hello, Ada!
+Source line 2
+Source line 3
+Calls: 2
+</code></pre>
+<p>Compare with <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/testdata/guide/commands.txt">commands.txt</a>. Change <code>Ada</code> in <code>welcome.txt</code> to your name and add a third <code>.count</code>
+on line 4. Save the file and rerun <code>go run commands.go welcome.txt</code>.
+The greeting changes, <code>Source line 4</code> appears and the total becomes three.</p>
+<p>Yoink can call the same counter concurrently. The atomic counter keeps the
+total correct. The line numbers come from the input, so they stay
+in order even if the last callback finishes first.
+<a href="/projects/yoink/architecture.html#two-execution-paths">See how Yoink preserves order</a>.</p>
+<hr>
+<p><strong>Example 9 of 12</strong></p>
+<h2 id="read-local-files-in-a-custom-parser">Read local files in a custom parser</h2>
+<p>Suppose several letters should greet the same person. Keep the name
+in one file so that a correction applies to every letter you generate.</p>
+<p>This variation uses the <a href="#add-a-command">greeting program</a>. Complete
+its first run, then stay in that folder with <code>commands.go</code>, <code>go.mod</code>
+and <code>welcome.txt</code>. Save <code>Ada</code> in a new file named <code>name.txt</code>.
+In <code>commands.go</code>, replace the lines from <code>yoink.RegisterParserFunc(&quot;hello&quot;</code>
+through the closing <code>})</code> just above <code>c := new(counter)</code> with the code below.</p>
+<pre><code class="language-go">	yoink.RegisterParserFunc(&quot;hello&quot;, func(_ string, _ int, _ string) (string, error) {
+		name, err := os.ReadFile(&quot;name.txt&quot;)
+		if err != nil {
+			return &quot;&quot;, err
+		}
+		return &quot;Hello, &quot; + strings.TrimSpace(string(name)) + &quot;!&quot;, nil
+	})
+</code></pre>
+<p>Save the program. Run <code>go run commands.go welcome.txt</code>. Change <code>Ada</code> in <code>name.txt</code> to
+<code>Grace</code> and run it again. The greeting changes to <code>Hello, Grace!</code> even
+though the letter hasn't changed. The new handler ignores the name on
+the <code>.hello</code> line. It reads <code>name.txt</code> from the terminal's current folder
+each time. If the file is missing, restore it there and retry.</p>
+<p>The built-in include opens its own file for each read. If you write a
+custom command, give concurrent calls independent file offsets. Sharing
+one buffered reader can interleave reads. Open and close a file per call
+or use independent sections of a shared <code>io.ReaderAt</code>.</p>
+<p>Repeated reads can exhaust file descriptors. Bound concurrent opens before
+opening the files and release each slot after closing its file. The built-in
+HTTP throttle does not cover custom I/O. Synchronize writes separately or
+defer them until the composition succeeds.</p>
+<hr>
+<p><strong>Example 10 of 12</strong></p>
+<h2 id="build-release-notes-with-nested-includes">Build release notes with nested includes</h2>
+<p><a href="#prerequisites">CLI setup</a></p>
+<p>You are writing release notes for your users. Your team keeps a log of work in progress. Both the release notes and
+the weekly report need the same announcement, “Faster imports.”
+If you copy the sentence into both documents, a correction to the log
+can leave you with two outdated copies. Including the whole log would
+bring draft material along with it.</p>
+<p>Yoink lets you keep the wording in the log and choose where it appears.
+A line beginning with <code>.yoink</code> tells Yoink to replace that line with text
+from another file. Here, <code>report.txt</code> supplies the opening and closing lines.
+It includes <code>parts/changes.txt</code>, a shared section that supplies the
+“Changes” heading and selects the passage between two markers in <code>log.txt</code>.
+The weekly report could include that same section under its own opening.</p>
+<p>Why does depth matter? The report points to the section, and the section
+points to the log. At the default depth of one, Yoink follows the first
+link and leaves the section’s command in the output. A depth of two reaches
+the sentence you want to publish. The markers decide <strong>which lines</strong> to
+take from the log. Depth decides <strong>how far</strong> to follow the includes.</p>
+<h3 id="read-the-three-inputs">Read the three inputs</h3>
+<p>Save <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/testdata/guide/report.txt">report.txt</a> and <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/testdata/guide/log.txt">log.txt</a> together. Run <code>mkdir parts</code> in your terminal, then save <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/testdata/guide/parts/changes.txt">changes.txt</a> inside <code>parts</code>.
+Run <code>ls</code>. You should see <code>report.txt</code>, <code>log.txt</code> and <code>parts</code> together.
+If you see only <code>changes.txt</code>, run <code>cd ..</code> and check again.</p>
+<p><img src="/projects/yoink/assets/paths.svg" alt="From parts/changes.txt, ../log.txt goes up one folder to log.txt beside report.txt."></p>
+<p><code>report.txt</code> contains a single command.</p>
+<pre><code class="language-text">Release notes
+.yoink parts/changes.txt
+Ready to ship.
+</code></pre>
+<p><code>parts/changes.txt</code> contains a second command.</p>
+<pre><code class="language-text">Changes
+.yoink ../log.txt /BEGIN/,/END/
+</code></pre>
+<p>Open <code>log.txt</code> and find <code>Faster imports.</code> between <code>BEGIN OMIT</code> and <code>END OMIT</code>.
+The path <code>../log.txt</code> starts in <code>parts/</code>, where the section lives.
+The address selects the lines between two markers in <code>log.txt</code>,
+including the markers themselves. The markers end in <code>OMIT</code>, so they disappear
+from the selected text. The lines naming <code>internal-draft.txt</code> and <code>internal-plans.txt</code> fall
+outside the selection. You do not need to download those files.</p>
+<p><img src="/projects/yoink/assets/depth.svg" alt="The root loads the changes section at depth one. At depth two its command becomes Faster imports."></p>
+<h3 id="stop-after-one-level">Stop after one level</h3>
+<table>
+<thead>
+<tr>
+<th>How you run Yoink</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux or macOS download</td>
+<td><code>./yoink report.txt</code></td>
+</tr>
+<tr>
+<td>Windows PowerShell download</td>
+<td><code>.\yoink.exe report.txt</code></td>
+</tr>
+<tr>
+<td>Installed</td>
+<td><code>yoink report.txt</code></td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-text">Release notes
+Changes
+.yoink ../log.txt /BEGIN/,/END/
+Ready to ship.
+</code></pre>
+<p>The report now contains the “Changes” heading. Yoink copied the section
+including its directive, then stopped at the default depth of one.
+Try predicting which line changes when the command gets one more level.</p>
+<h3 id="follow-the-second-include">Follow the second include</h3>
+<table>
+<thead>
+<tr>
+<th>How you run Yoink</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux or macOS download</td>
+<td><code>./yoink -depth 2 report.txt</code></td>
+</tr>
+<tr>
+<td>Windows PowerShell download</td>
+<td><code>.\yoink.exe -depth 2 report.txt</code></td>
+</tr>
+<tr>
+<td>Installed</td>
+<td><code>yoink -depth 2 report.txt</code></td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-text">Release notes
+Changes
+Faster imports.
+Ready to ship.
+</code></pre>
+<p>With <code>-depth all</code> this report gives the same result. Its selected passage
+has no more commands. <a href="/projects/yoink/reference.html#depth-and-source-locations">Depth and source locations</a>
+explains what changes when a file contains further includes.</p>
+<p>Try changing only <code>Faster imports.</code> in <code>log.txt</code> to <code>CSV imports are faster.</code>
+and repeat the depth-two command. The new wording appears under “Changes”
+even though you edited neither the report nor its changes section.
+Restore the original sentence before continuing.</p>
+<h3 id="embed-yoink-in-go">Embed Yoink in Go</h3>
+<p>To produce the same release notes in a Go application, start with
+<a href="#read-the-three-inputs">the three input files</a> and <a href="#prerequisites">Go</a>.
+Save the program below as <code>compose.go</code> beside <code>report.txt</code>. It adapts the
+<a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/examples/compose/main.go">checkout example</a> to accept a filename.</p>
+<pre><code class="language-go">// Run with go run compose.go report.txt beside the downloaded files.
+package main
+
+import (
+	&quot;context&quot;
+	&quot;fmt&quot;
+	&quot;log&quot;
+	&quot;os&quot;
+
+	&quot;github.com/tedla-brandsema/yoink&quot;
+)
+
+func main() {
+	name := &quot;testdata/guide/report.txt&quot;
+	if len(os.Args) &gt; 1 {
+		name = os.Args[1]
+	}
+	file, err := os.Open(name)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer file.Close()
+
+	opts := yoink.Options{MaxDepth: 2}
+	result, err := yoink.ParseWithOptions(context.Background(), file, name, opts)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(result)
+}
+</code></pre>
+<p>Run these commands from the folder containing <code>report.txt</code>. Skip the first
+line if you already have a <code>go.mod</code>.</p>
+<pre><code class="language-sh">go mod init example.com/report
+go get github.com/tedla-brandsema/yoink@v0.2.0
+go run compose.go report.txt
+</code></pre>
+<p>Look for “Faster imports.” under “Changes”. The option <code>MaxDepth: 2</code>
+follows both includes. Change it to <code>1</code>, save <code>compose.go</code> and run
+<code>go run compose.go report.txt</code> again. The directive from <code>parts/changes.txt</code>
+now appears where the announcement was.</p>
+<p>The library returns a string. Here <code>fmt.Println</code> supplies the newline that
+the CLI also adds. Next, <a href="/projects/yoink/cookbook.html#select-a-passage">select a passage</a>
+or <a href="/projects/yoink/architecture.html">trace the work queue</a>.</p>
+<hr>
+<p><strong>Example 11 of 12</strong></p>
+<h2 id="diagnose-an-unfinished-report">Diagnose an unfinished report</h2>
+<p><a href="#prerequisites">CLI setup</a></p>
+<p>A report that still shows a directive and a command that fails with
+an error need different fixes. Read the terminal message first.</p>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What to check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The output contains an indented <code>.yoink</code> line</td>
+<td>Remove spaces before the dot in the source document and rerun.</td>
+</tr>
+<tr>
+<td>A warning says <code>unknown command</code></td>
+<td>Check the spelling. A command registered in your Go program is only available to that program.</td>
+</tr>
+<tr>
+<td>A valid directive from a second file appears with no warning</td>
+<td>Check the <a href="#stop-after-one-level">two runs of the release report</a>. If you trust the next file, follow one more level.</td>
+</tr>
+<tr>
+<td>An error says <code>no match for</code></td>
+<td>Open the file named in the directive and compare the marker text with the pattern. Increasing depth cannot fix a missing marker.</td>
+</tr>
+<tr>
+<td>An error says <code>inclusion cycle</code></td>
+<td>Follow the filenames in the error to find the directive that leads back to an earlier selection. Remove it or select a smaller passage.</td>
+</tr>
+<tr>
+<td>A <a href="/projects/yoink/reference.html#shared-resource-budgets">resource limit</a> is exceeded</td>
+<td>Check which limit the error names. A one-line selection still reads the entire input file.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="break-a-cycle">Break a cycle</h3>
+<p>In a <a href="#prerequisites">new folder with Yoink</a>, save a plain-text file
+named <code>loop.txt</code> containing only <code>.yoink loop.txt</code>.
+Run the command for your setup.</p>
+<table>
+<thead>
+<tr>
+<th>How you run Yoink</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux or macOS download</td>
+<td><code>./yoink -depth all loop.txt</code></td>
+</tr>
+<tr>
+<td>Windows PowerShell download</td>
+<td><code>.\yoink.exe -depth all loop.txt</code></td>
+</tr>
+<tr>
+<td>Installed</td>
+<td><code>yoink -depth all loop.txt</code></td>
+</tr>
+</tbody>
+</table>
+<p>The diagnostic includes <code>inclusion cycle</code> and the filename <code>loop.txt</code>
+more than once. Following the include would bring Yoink right back
+to the same instruction. The command exits with status 1. Replace the contents
+of <code>loop.txt</code> with <code>Ready to ship.</code> and rerun the same command.
+You'll see the sentence once because the file no longer includes itself.</p>
+<hr>
+<p><strong>Example 12 of 12</strong></p>
+<h2 id="combine-sections-at-different-depths">Combine sections at different depths</h2>
+<p>A strategy document and a standalone chapter share an overview. The
+overview itself quotes an economics brief. You want the finished document
+to contain that detail without including the rest of the brief.</p>
+<p>Start in a <a href="#prerequisites">fresh folder with Yoink</a>.
+Save <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/testdata/recursive/grand-vision.md">grand-vision.md</a> and <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/testdata/recursive/stage-1.md">stage-1.md</a> together.
+Run <code>mkdir sections</code> and then <code>mkdir knowledge</code>. Save <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/testdata/recursive/sections/overview.md">overview.md</a> in <code>sections</code> and
+<a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/testdata/recursive/knowledge/economy.md">economy.md</a> in <code>knowledge</code>.</p>
+<p>Follow the longest chain from <code>grand-vision.md</code>. It includes part of
+<code>stage-1.md</code>, which includes <code>sections/overview.md</code>, which quotes
+<code>knowledge/economy.md</code>. Other passages in the brief are included
+directly. The same file can appear at different depths.</p>
+<p>Run the depth-two command for your setup. Between “Prepare the reusable
+unit.” and “Deliver the reusable unit.” look for a directive beginning
+with <code>.yoink ../knowledge/economy.md</code>.</p>
+<table>
+<thead>
+<tr>
+<th>How you run Yoink</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux or macOS download</td>
+<td><code>./yoink -depth 2 grand-vision.md</code></td>
+</tr>
+<tr>
+<td>Windows PowerShell download</td>
+<td><code>.\yoink.exe -depth 2 grand-vision.md</code></td>
+</tr>
+<tr>
+<td>Installed</td>
+<td><code>yoink -depth 2 grand-vision.md</code></td>
+</tr>
+</tbody>
+</table>
+<p>Now expand three levels. The directive should become “Selected supporting detail.”</p>
+<table>
+<thead>
+<tr>
+<th>How you run Yoink</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux or macOS download</td>
+<td><code>./yoink -depth 3 grand-vision.md</code></td>
+</tr>
+<tr>
+<td>Windows PowerShell download</td>
+<td><code>.\yoink.exe -depth 3 grand-vision.md</code></td>
+</tr>
+<tr>
+<td>Installed</td>
+<td><code>yoink -depth 3 grand-vision.md</code></td>
+</tr>
+</tbody>
+</table>
+<p>Compare the output with <a href="https://raw.githubusercontent.com/tedla-brandsema/yoink/77155ce3fe1f3deb0a595e158ef2dfd0624431c0/testdata/recursive/expected.md">expected.md</a>.
+The source files mention other files such as <code>absent-before.md</code>.
+They are outside the selected passages, so Yoink never opens them.</p>

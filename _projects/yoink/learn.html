@@ -1,0 +1,247 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Quickstart"
+intro: "Generate a README that shows the function from a runnable example. Change the function and see when the published snippet needs a refresh."
+project_nav: "nav-project.html"
+project_id: "yoink"
+project_name: "Yoink"
+nav_label: "Quickstart"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/yoink"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/yoink"
+---
+<h1 id="quickstart">Quickstart</h1>
+<p>Generate a README that shows the function from a runnable example.
+Change the function and see when the published snippet needs a refresh.</p>
+<h2 id="introduction">Introduction</h2>
+<p>Suppose your README shows how a function called <code>Slug</code> turns a page title like
+“Go Tips” into <code>Go-Tips</code> for a URL. You change the function to return
+lowercase text, <code>go-tips</code>. Your tests pass, but a reader using the
+function shown in your README still gets <code>Go-Tips</code>. The tests ran the example
+in <code>examples/</code>. The README still has yesterday's copy.</p>
+<p>You can give Yoink the job of copying the function. Keep the prose and
+the code block in a template called <code>README.tmpl</code>. Inside the code block,
+put a single line that tells Yoink where to find <code>Slug</code>. Each time you
+run Yoink, it reads the current function and writes a new <code>README.md</code>
+that GitHub can display.</p>
+<p>You'll start with the original function so you can see exactly when the
+README falls behind and what brings it back up to date.</p>
+<h3 id="prerequisites">Prerequisites</h3>
+<p>You need a plain-text editor and Yoink. You can generate and update the README
+without a GitHub account, a copy of the repository or a Go installation.
+If you have Go, you can also run the sample program.</p>
+<h4 id="open-a-terminal-in-your-project-folder">Open a terminal in your project folder</h4>
+<p>Create a new folder called <code>yoink-demo</code> and <a href="/projects/yoink/installation.html#open-a-terminal">open a terminal in it</a>.
+Run <code>pwd</code>. The path should end in <code>yoink-demo</code>. Run <code>ls</code> to list the
+contents. If a README already exists, choose another empty folder.
+This exercise writes a new <code>README.md</code>.</p>
+<h4 id="install-yoink">Install Yoink</h4>
+<p>If this is your first time using Yoink, <a href="/projects/yoink/installation.html#choose-a-download">download and check Yoink v0.2.0</a>.
+Put the executable in <code>yoink-demo</code> and come back here after the help
+command prints <code>Usage:</code>. Use the download row for your system below.</p>
+<p>If you already installed Yoink, run <code>yoink -h</code>. If you see <code>Usage:</code>,
+choose <strong>Installed</strong> below. If the shell can't find the command,
+<a href="/projects/yoink/installation.html">set up the executable</a> first.</p>
+<h2 id="1-create-the-example">1. Create the example</h2>
+<p>Run <code>mkdir examples</code> in your terminal. This creates a subfolder. Your
+terminal stays in <code>yoink-demo</code>.</p>
+<p>In your text editor, paste the program below and save it as <code>slug.go</code>
+inside <code>examples</code>. In Notepad, choose <strong>All files</strong> when saving.
+In TextEdit, choose <strong>Format &gt; Make Plain Text</strong> before pasting.</p>
+<pre><code class="language-go">package main
+
+import (
+	&quot;fmt&quot;
+	&quot;strings&quot;
+)
+
+func Slug(title string) string {
+	return strings.Join(strings.Fields(title), &quot;-&quot;)
+}
+
+func main() {
+	fmt.Println(Slug(&quot;Go  Tips&quot;))
+}
+</code></pre>
+<p>After saving, run <code>ls examples</code> in the terminal. If you see <code>slug.go.txt</code>,
+rename it to <code>slug.go</code> in your file manager.</p>
+<p>The title in <code>main</code> contains two spaces. <code>strings.Fields</code> splits it into words and
+<code>strings.Join</code> puts a single hyphen between them. If you have Go installed,
+run <code>go run examples/slug.go</code>. It prints <code>Go-Tips</code>. Yoink only needs to
+read the file, so you can continue without running the program.</p>
+<h2 id="2-write-the-readme-template">2. Write the README template</h2>
+<p>In the editor, create a second plain-text file. Save it as <code>README.tmpl</code>
+in <code>yoink-demo</code>, beside the <code>examples</code> folder. Copy everything below,
+including both lines of backticks. Those lines tell GitHub to display
+the function as Go code. Start the <code>.yoink</code> line at the left edge.</p>
+<pre><code class="language-markdown"># Page titles
+
+Join the words in a title with hyphens.
+
+```go
+.yoink examples/slug.go /^func Slug\(/,/^}/
+```
+</code></pre>
+<p>Read the directive from left to right. The path starts in the folder
+containing the template. The two patterns after it select a range of
+lines in the Go file.</p>
+<ul>
+<li><code>/^func Slug\(/</code> finds a line starting with <code>func Slug(</code>. The <code>^</code>
+anchors the match to the beginning of a line. The backslash makes
+the opening parenthesis literal, so a function named <code>Slugify</code> won't match.</li>
+<li><code>/^}/</code> stops at the next closing brace in the first column.</li>
+</ul>
+<p>Yoink copies both matching lines and everything between them.
+This works because the function in this example ends with a brace on
+its own line. Yoink matches text, so a one-line function needs a
+different pattern. For more control, <a href="/projects/yoink/cookbook.html#quote-named-regions-from-source-code">mark a region explicitly</a>.</p>
+<h2 id="3-generate-readmemd">3. Generate README.md</h2>
+<p>Run <code>ls</code> in the terminal. Look for <code>README.tmpl</code> and <code>examples</code>
+side by side. If you see only <code>slug.go</code>, run <code>cd ..</code> to go up one
+folder and check again.</p>
+<p>The name after <code>-o</code> is the output. Yoink will replace <code>README.md</code>
+if it exists. Keep <code>README.tmpl</code> and <code>examples/slug.go</code> out of that
+output position or you will overwrite your inputs. The last name is
+the template to read. Run just the command in your row.</p>
+<table>
+<thead>
+<tr>
+<th>How you run Yoink</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux or macOS download</td>
+<td><code>./yoink -o README.md README.tmpl</code></td>
+</tr>
+<tr>
+<td>Windows PowerShell download</td>
+<td><code>.\yoink.exe -o README.md README.tmpl</code></td>
+</tr>
+<tr>
+<td>Installed</td>
+<td><code>yoink -o README.md README.tmpl</code></td>
+</tr>
+</tbody>
+</table>
+<p>On success the terminal stays quiet. Open <code>README.md</code> in your editor.
+The file should contain this Markdown.</p>
+<pre><code class="language-markdown"># Page titles
+
+Join the words in a title with hyphens.
+
+```go
+func Slug(title string) string {
+	return strings.Join(strings.Fields(title), &quot;-&quot;)
+}
+```
+</code></pre>
+<p>The code block contains <code>Slug</code>. The imports and <code>main</code> stay in the
+runnable example. They fall outside the two lines you matched.</p>
+<p>If the error mentions <code>open README.tmpl</code>, run <code>ls</code>. If you see
+<code>README.tmpl.txt</code>, rename it to <code>README.tmpl</code>. If the error mentions
+<code>examples/slug.go</code>, run <code>ls examples</code> and check the filename. After
+fixing it, repeat the command in your row and open <code>README.md</code> again.</p>
+<p>If the output still shows <code>.yoink</code>, check that the directive begins
+in the first column of <code>README.tmpl</code>. Remove any spaces before the dot,
+save the template and run the command again.</p>
+<h2 id="4-change-the-code-once">4. Change the code once</h2>
+<p>In your editor, replace the return line in <code>examples/slug.go</code> with
+this line and save the file.</p>
+<pre><code class="language-go">	return strings.Join(strings.Fields(strings.ToLower(title)), &quot;-&quot;)
+</code></pre>
+<p>If you have Go, run <code>go run examples/slug.go</code> again. It prints <code>go-tips</code>.</p>
+<p>What do you expect to see in <code>README.md</code> right now? Open it before
+running Yoink. It still says <code>strings.Fields(title)</code>. Saving the Go file
+changes the program. Yoink only reads that file when you run it.</p>
+<p>Regenerate the README using the same row as before.</p>
+<table>
+<thead>
+<tr>
+<th>How you run Yoink</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux or macOS download</td>
+<td><code>./yoink -o README.md README.tmpl</code></td>
+</tr>
+<tr>
+<td>Windows PowerShell download</td>
+<td><code>.\yoink.exe -o README.md README.tmpl</code></td>
+</tr>
+<tr>
+<td>Installed</td>
+<td><code>yoink -o README.md README.tmpl</code></td>
+</tr>
+</tbody>
+</table>
+<p>Reopen <code>README.md</code> and look for <code>strings.ToLower(title)</code>. You changed
+the function once, in the runnable example. For a wording change, edit
+<code>README.tmpl</code> and run the same command. Edits made directly to
+<code>README.md</code> disappear the next time you generate it.</p>
+<h2 id="what-if-the-template-moves">What if the template moves?</h2>
+<p><strong>Optional.</strong> You already have a working README. Try this variation to
+see how Yoink finds files in a project with several folders.</p>
+<p>Suppose you put <code>README.tmpl</code> in a new <code>templates</code> folder and leave
+<code>examples</code> where it is. Which path in the template needs to change?</p>
+<p>Yoink starts looking for <code>examples/slug.go</code> beside the template.
+An error mentioning <code>templates/examples/slug.go</code> tells you where it
+looked. Use <code>../examples/slug.go</code> in the directive. The <code>..</code> goes up
+one folder from <code>templates</code>. Keep <code>-o README.md</code> because the output
+path starts in the terminal's current folder.</p>
+<p>To try it, run <code>mkdir templates</code> in <code>yoink-demo</code>. In your file manager,
+move <code>README.tmpl</code> into <code>templates</code>. Open the moved file, change the
+path as shown above and replace <code># Page titles</code> with
+<code># Lowercase page titles</code>. Save it, then run the command from <code>yoink-demo</code>.</p>
+<table>
+<thead>
+<tr>
+<th>How you run Yoink</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux or macOS download</td>
+<td><code>./yoink -o README.md templates/README.tmpl</code></td>
+</tr>
+<tr>
+<td>Windows PowerShell download</td>
+<td><code>.\yoink.exe -o README.md templates/README.tmpl</code></td>
+</tr>
+<tr>
+<td>Installed</td>
+<td><code>yoink -o README.md templates/README.tmpl</code></td>
+</tr>
+</tbody>
+</table>
+<p>Check for the new heading in <code>yoink-demo/README.md</code>. A failed include
+can leave the old file in place, so seeing the file alone doesn't tell
+you whether the update worked. <a href="/projects/yoink/architecture.html#how-a-function-reaches-the-readme">Follow the paths through Yoink</a>.</p>
+<h2 id="keep-the-readme-in-sync">Keep the README in sync</h2>
+<p>If you're working in the demo folder, you're done. You can delete the
+folder when you no longer need the example.</p>
+<p>For a real project, add the template, the example and the generated
+README to Git. Your code tests can still pass if someone forgets to
+regenerate the README. A separate continuous integration (CI) check
+can catch that mistake by rebuilding the file and comparing it with
+the committed version.</p>
+<p>Use a clean checkout with Git and <a href="/projects/yoink/installation.html#install-with-go">Yoink installed</a>.
+The example below assumes <code>README.tmpl</code> is in the project root and
+<code>yoink -h</code> works there. For the optional layout, use <code>templates/README.tmpl</code>
+as the input instead. Run both commands from the project root and
+configure CI to stop on the first failure.</p>
+<pre><code class="language-sh">yoink -o README.md README.tmpl
+git diff --exit-code -- README.md
+</code></pre>
+<p>If the two copies match, Git prints nothing and exits with status 0.
+If the checked-in README is stale, Git shows the changed lines and exits
+with status 1. Regenerate locally and commit the updated README.</p>
+<p>Next, <a href="/projects/yoink/cookbook.html#quote-named-regions-from-source-code">quote several regions from one file</a>
+or <a href="/projects/yoink/cookbook.html#build-release-notes-with-nested-includes">follow an include inside another file</a>.</p>

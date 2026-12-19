@@ -1,0 +1,459 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Yoink · API reference"
+intro: "Look up command-line options, include syntax, Go functions and errors or limits."
+project_nav: "nav-project.html"
+project_id: "yoink"
+project_name: "Yoink"
+nav_label: "API reference"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/yoink"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/yoink"
+---
+<h1 id="yoink-api-reference">Yoink API reference</h1>
+<p>Look up <a href="#command-line">command-line options</a>, <a href="#directives-and-addresses">include syntax</a>,
+<a href="#library-api-and-errors">Go functions and errors</a> or <a href="#shared-resource-budgets">limits</a>.</p>
+<h2 id="introduction">Introduction</h2>
+<p>The command-line tool and Go library use the same directives to select
+text. An <strong>address</strong> chooses which lines to include from a source.
+<strong>Depth</strong> controls whether Yoink follows further directives in those
+lines. These choices are independent.</p>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Where to look</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Where does the result go?</td>
+<td><a href="#command-line">Command line</a> or <a href="#library-api-and-errors">Go return values</a></td>
+</tr>
+<tr>
+<td>Why did a line disappear or stay literal?</td>
+<td><a href="#directives-and-addresses">Selection and filtering</a> and <a href="#depth-and-source-locations">depth</a></td>
+</tr>
+<tr>
+<td>Can my application supply text?</td>
+<td><a href="#custom-commands">Custom commands</a></td>
+</tr>
+<tr>
+<td>What can a document read?</td>
+<td><a href="#composition-and-resource-boundaries">Files, URLs and access</a></td>
+</tr>
+<tr>
+<td>How can I limit work?</td>
+<td><a href="#shared-resource-budgets">Resource budgets</a> and <a href="#cancellation-and-completion">cancellation</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="prerequisites">Prerequisites</h3>
+<p>This reference covers v0.2.0. To run a complete example,
+<a href="/projects/yoink/installation.html">install the command</a> or <a href="/projects/yoink/cookbook.html#compose-a-file-in-go">set up the Go library</a>.
+For exported Go types and methods, see the <a href="https://pkg.go.dev/github.com/tedla-brandsema/yoink@v0.2.0">package documentation</a>.</p>
+<h2 id="command-line">Command line</h2>
+<p><code>yoink [-depth N|all] [-o output] [input]</code></p>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-o output</code></td>
+<td>Creates or replaces the output file after composition succeeds. A relative path starts in the working directory. Without this flag the result goes to standard output.</td>
+</tr>
+<tr>
+<td><code>-depth N</code></td>
+<td>Follows at most N levels of includes. The default is one.</td>
+</tr>
+<tr>
+<td><code>-depth all</code></td>
+<td>Follows includes until completion, a cycle or a resource limit.</td>
+</tr>
+<tr>
+<td><code>input</code></td>
+<td>Reads one local file. If omitted, reads standard input from a pipe or redirection.</td>
+</tr>
+<tr>
+<td><code>-h</code></td>
+<td>Prints usage and flags to standard error and exits successfully.</td>
+</tr>
+</tbody>
+</table>
+<p>Choose an output path distinct from the template and all its inputs.
+Yoink can overwrite either without prompting.</p>
+<p>Place flags before the input path. Yoink reads the first positional
+argument as the input file and ignores subsequent arguments.
+For example, <code>yoink report.txt -o final.txt</code> prints the report to
+standard output and leaves <code>final.txt</code> alone. To save it, use
+<code>yoink -o final.txt report.txt</code>.</p>
+<p>For includes in a file, relative paths start in that file's directory.
+For standard input they start in the working directory. To read a URL,
+put it in a <code>.yoink</code> directive inside the input document.</p>
+<p>The CLI adds one newline. When you use <code>-o</code>, a failed parse leaves the
+output file untouched. Shell redirection with <code>&gt;</code> can truncate the
+file before Yoink starts. A write failure can leave partial data.</p>
+<table>
+<thead>
+<tr>
+<th>Exit status</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>Success. An unknown command can still produce a warning and remain in the output.</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>Input, composition or output failure. Check standard error for the cause.</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>Invalid flag or depth. Check <code>yoink -h</code> for accepted values.</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Goal</th>
+<th>CLI</th>
+<th>Go</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Expand the root only</td>
+<td>omit <code>-depth</code> or pass <code>-depth 1</code></td>
+<td><code>Parse</code> or zero <code>Options</code></td>
+</tr>
+<tr>
+<td>Follow two levels</td>
+<td><code>-depth 2</code></td>
+<td><code>Options{MaxDepth: 2}</code></td>
+</tr>
+<tr>
+<td>Follow every reachable level within limits</td>
+<td><code>-depth all</code></td>
+<td><code>Options{MaxDepth: -1}</code></td>
+</tr>
+</tbody>
+</table>
+<p>The CLI accepts positive decimal integers and lowercase <code>all</code>. The Go API
+also accepts <code>0</code> and <code>-1</code> for depth and lets you set <a href="#shared-resource-budgets">resource limits</a>.</p>
+<h2 id="directives-and-addresses">Directives and addresses</h2>
+<p>Start a line in column one with <code>.yoink target [address]</code>. Leading
+spaces make the line ordinary text. The target is a filename relative
+to the containing document or an HTTP(S) URL. Whitespace ends the
+target, so use names without spaces. Quotes around a filename become
+part of the name.</p>
+<p>The optional address selects text before expansion. Line numbers start
+at one and blank lines count. In <code>.yoink quatrains.txt 6,9</code> both line 6
+and line 9 are included. Keep the comma next to its endpoints.
+<code>6, 9</code> with a space is invalid.</p>
+<table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Selection</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>omitted</td>
+<td>Whole document</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>Second line</td>
+</tr>
+<tr>
+<td><code>2,4</code></td>
+<td>Lines two through four, inclusive</td>
+</tr>
+<tr>
+<td><code>2,</code></td>
+<td>From line two to the end</td>
+</tr>
+<tr>
+<td><code>/BEGIN/,/END/</code></td>
+<td>From the opening match through the closing match</td>
+</tr>
+</tbody>
+</table>
+<p>The <a href="https://github.com/tedla-brandsema/yoink/blob/main/args.go">address evaluator</a> implements a subset of the
+<a href="https://plan9.io/sys/doc/sam/sam.html">sam address language</a>. Regular
+expressions use Go syntax with multiline anchors. In <code>/^BEGIN OMIT$/,/^END OMIT$/</code>
+the comma starts the second search at the end of the first match. A forward
+search can wrap to the start. Reverse regular expression search is unsupported.
+Use <code>\/</code> for a literal slash in a pattern. Yoink folds runs of whitespace in an address into one space, even inside a pattern.</p>
+<p><code>+</code> and <code>-</code> move relative to a position. <code>$</code> denotes the end of the source.
+<code>#2</code> advances by two Unicode code points and <code>$-#1</code> steps back one from the end.
+The <a href="https://github.com/tedla-brandsema/yoink/blob/main/args_test.go">address tests</a> cover these offsets and invalid input.</p>
+<p>Yoink extends a match to complete lines, then drops included lines
+ending exactly in <code>OMIT</code>. It removes empty lines at the edges of the
+selection. Spaces after <code>OMIT</code> keep that line in the result. A line
+containing only spaces also survives edge trimming. Those filters
+apply to included content, even when you request the whole file.
+The root document keeps its own marker lines.
+<a href="/projects/yoink/cookbook.html#quote-named-regions-from-source-code">See how to quote named regions</a>.</p>
+<p>A pattern matches text. For example, <code>/^func Slug/</code> also matches
+<code>func Slugify</code>. Use <code>/^func Slug\(/</code> to require the opening parenthesis
+in the <a href="/projects/yoink/learn.html#2-write-the-readme-template">Quickstart</a>.</p>
+<h2 id="library-api-and-errors">Library API and errors</h2>
+<p>Use <code>Parse</code> for a single level of includes. Use <code>ParseWithOptions</code>
+when you need to follow nested includes or limit the work.
+The signatures below are from package <code>yoink</code>. The <a href="/projects/yoink/cookbook.html#embed-yoink-in-go">complete Go example</a>
+shows how to supply a context, file and options.</p>
+<pre><code class="language-go">func Parse(ctx context.Context, r io.Reader, name string) (string, error)
+func ParseWithOptions(ctx context.Context, r io.Reader, name string, opts Options) (string, error)
+</code></pre>
+<p>Pass a non-nil context and reader. The reader supplies the text. <code>name</code>
+identifies the source in errors and supplies the folder for local includes.
+If you open <code>docs/input.txt</code> and it includes <code>intro.txt</code>, pass
+<code>docs/input.txt</code> as the name. Yoink will look for <code>docs/intro.txt</code>.
+Passing only <code>input.txt</code> loses the folder. Independent calls to <code>Parse</code>
+can run concurrently. On failure the result is an empty string.
+Directive failures include the source name and line number. Wrapped
+errors support <code>errors.Is</code> and <code>errors.As</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>How to handle it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Missing input, invalid address, unmatched pattern or callback error</td>
+<td>Check the reported source line. Correct the path, selection or callback before retrying.</td>
+</tr>
+<tr>
+<td>A cycle with <code>MaxDepth: -1</code></td>
+<td>Test <code>errors.Is(err, yoink.ErrCycle)</code> and inspect the reported chain.</td>
+</tr>
+<tr>
+<td>A resource limit</td>
+<td>Declare <code>var limit *yoink.LimitError</code> and call <code>errors.As(err, &amp;limit)</code>. Inspect <code>limit.Resource</code> and <code>limit.Limit</code> on success.</td>
+</tr>
+<tr>
+<td>Cancellation or deadline</td>
+<td>Test <code>errors.Is</code> with <code>context.Canceled</code> or <code>context.DeadlineExceeded</code>. The caller decides whether to retry.</td>
+</tr>
+</tbody>
+</table>
+<p>An unknown command is different. On lines eligible for expansion,
+Yoink logs a warning through the standard Go logger and preserves
+the line. A successful call can therefore contain a misspelled
+directive. See <a href="/projects/yoink/cookbook.html#diagnose-an-unfinished-report">diagnosing unexpected output</a>.</p>
+<h2 id="custom-commands">Custom commands</h2>
+<p>The Go application registers commands for the current process. The
+separate CLI executable has its own registry.</p>
+<pre><code class="language-go">type Parser interface {
+    Parse(fileName string, lineNumber int, inputLine string) (string, error)
+}
+type ParseFunc func(fileName string, lineNumber int, inputLine string) (string, error)
+
+func RegisterParser(name string, parser Parser)
+func RegisterParserFunc(name string, fn ParseFunc)
+</code></pre>
+<p>Register a name without its leading dot. For example, registering <code>hello</code>
+matches <code>.hello Ada</code> at the beginning of a line. The callback receives the
+source name, one-based line number and full command line. Return replacement
+text and a nil error, or return an error to reject the document.</p>
+<ul>
+<li><code>RegisterParserFunc</code> accepts a function with the signature shown by
+<a href="/projects/yoink/cookbook.html#add-a-command">the greeting example</a>.</li>
+<li><code>RegisterParser</code> accepts a value implementing <code>Parser</code>. The same instance
+can receive concurrent calls. Registering the same name replaces the parser
+for future snapshots. Empty names and names beginning with a semicolon panic.</li>
+<li>Implement <code>ContextParser</code> as well for work that needs to stop early.</li>
+</ul>
+<h2 id="cancellation-and-completion">Cancellation and completion</h2>
+<p><code>Parse</code> joins every started parser worker before returning, including when a worker
+fails or the context expires. The first reported worker error cancels sibling work.
+HTTP requests, response reads, remote concurrency waits, and the per-request delay
+honor cancellation. A successful return preserves document order even when callbacks
+finish in another order. No successful partial result is returned on failure.</p>
+<p>For a callback that can block, implement both <code>Parser</code> and the optional
+<code>ContextParser</code> interface. Register the value with <code>RegisterParser</code>.
+Yoink prefers <code>ParseContext</code> when available.</p>
+<pre><code class="language-go">type ContextParser interface {
+    ParseContext(ctx context.Context, fileName string, lineNumber int, inputLine string) (string, error)
+}
+</code></pre>
+<p>Pass the context to blocking operations or check <code>ctx.Done()</code>.
+A callback must finish any work it starts. A blocked callback can
+delay return even after the deadline. The caller owns the input
+reader. Yoink checks cancellation between synchronous reads and
+waits for blocked reads to finish. It closes files and HTTP response
+bodies it opened itself.</p>
+<p>A document uses a snapshot of the registry. Registrations made during
+a callback affect later snapshots. Instances can be shared across
+documents, so protect mutable state. Yoink does not recover panics
+in third-party callbacks.</p>
+<h2 id="composition-and-resource-boundaries">Composition and resource boundaries</h2>
+<p>Only process input you trust. A directive can traverse directories,
+follow symlinks and contact internal services. Each extra inclusion
+level can expose additional files or endpoints. Applications that
+accept external documents must enforce their own file and URL access
+rules. The limits below control resource consumption.</p>
+<ul>
+<li><strong>Local files</strong> must be regular files. Yoink reads the full file
+before selecting lines.</li>
+<li><strong>HTTP and HTTPS</strong> requests use the default HTTP client, follow its
+redirect policy and require a final 2xx response. The built-in
+parser allows five simultaneous requests across calls and waits
+200 ms after acquiring a slot. Changing <code>Config</code> after package
+initialization has no effect on that parser.</li>
+<li><strong>Memory and time</strong>. Yoink holds documents in memory. <code>Parse</code> and
+the default CLI have no built-in HTTP timeout or response size cap.
+A Go caller can supply a deadline or <a href="#shared-resource-budgets">explicit budgets</a>.</li>
+<li><strong>Text</strong>. Yoink joins lines with LF. The library adds no final
+newline. The CLI adds one. Root input uses the Go scanner's roughly
+64 KiB limit per line. Ordinary included lines can be longer.</li>
+</ul>
+<h2 id="depth-and-source-locations">Depth and source locations</h2>
+<table>
+<thead>
+<tr>
+<th><code>MaxDepth</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>Default to depth 1</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>Expand directives in the root only</td>
+</tr>
+<tr>
+<td><code>N &gt;= 2</code></td>
+<td>Expand up to N inclusion levels</td>
+</tr>
+<tr>
+<td><code>-1</code></td>
+<td>Unlimited depth, subject to resource budgets and cycle detection</td>
+</tr>
+</tbody>
+</table>
+<p>Other negative values are invalid. The starting document has depth 0.
+At a finite boundary, Yoink leaves further directives as text and
+returns successfully. For instance, in the <a href="/projects/yoink/cookbook.html#build-release-notes-with-nested-includes">release notes example</a>,
+depth 1 brings in <code>parts/changes.txt</code>. Depth 2 also follows its
+directive to <code>../log.txt</code>. The caller can use <code>Parse</code> or zero-valued
+<code>Options</code> for the first result.</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Where relative targets start</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Standard input to the CLI</td>
+<td>The terminal's working directory</td>
+</tr>
+<tr>
+<td>A local root document</td>
+<td>The directory of its supplied name, even if that file is a symlink</td>
+</tr>
+<tr>
+<td>A local file loaded during recursion</td>
+<td>The directory of the actual file after resolving symlinks</td>
+</tr>
+<tr>
+<td>A remotely included document</td>
+<td>The final HTTP(S) URL after redirects</td>
+</tr>
+</tbody>
+</table>
+<p>The address and <a href="#directives-and-addresses">line filters</a> run before
+nested commands. A directive outside the selection or removed by a
+filter never runs. Diagnostics and callbacks keep the original source
+line numbers.</p>
+<p>Only the built-in <code>.yoink</code> command creates a new source for expansion.
+Custom commands supply final text, even when it begins with <code>.yoink</code>.
+This also applies if you replace the built-in parser under the name
+<code>yoink</code>.</p>
+<h2 id="repeated-sources-and-cycles">Repeated sources and cycles</h2>
+<p>Two sections can include the same file independently. In unlimited
+mode Yoink reports a cycle when a selection repeats along the same
+chain of includes. The comparison uses the canonical file or final
+URL, resolution base, selected byte range, content and filtering mode.
+A file can include a different passage of itself if that passage ends
+the chain.</p>
+<p>With a finite depth, Yoink follows repeated sources until it reaches
+the requested level or a resource limit. <a href="/projects/yoink/cookbook.html#break-a-cycle">Reproduce a cycle and fix it</a>.</p>
+<h2 id="shared-resource-budgets">Shared resource budgets</h2>
+<p>Following more than one level or setting any nonzero budget enables
+all four limits. Zero budget fields then take the defaults. Negative
+budget values are invalid. For example, <code>yoink.Options{MaxOutputBytes: 1024}</code>
+keeps one level of includes and caps the result at 1 KiB.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th style="text-align:right">Default</th>
+<th style="text-align:right">Maximum override</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MaxOperations</code></td>
+<td style="text-align:right">10,000 recognized command invocations</td>
+<td style="text-align:right">1,000,000</td>
+</tr>
+<tr>
+<td><code>MaxInputBytes</code></td>
+<td style="text-align:right">32 MiB</td>
+<td style="text-align:right">1 GiB</td>
+</tr>
+<tr>
+<td><code>MaxOutputBytes</code></td>
+<td style="text-align:right">32 MiB</td>
+<td style="text-align:right">1 GiB</td>
+</tr>
+<tr>
+<td><code>Timeout</code></td>
+<td style="text-align:right">30 seconds</td>
+<td style="text-align:right">24 hours</td>
+</tr>
+</tbody>
+</table>
+<p>All limits are shared across the complete call, including parallel branches.
+Operations count built-in inclusions and registered custom commands. Input bytes
+include the root, entire fetched sources before address selection, and repeated
+reads of the same source. At most one additional byte may be read on an input-limit
+failure to distinguish EOF from excess data. Output bytes count the final expanded
+result, including newline separators and custom-parser output.</p>
+<p>A pool of eight workers bounds concurrent execution in budgeted mode.
+The operation limit bounds the total number of commands.
+Remote requests also retain the shared five-request throttle. Output size is
+checked before final string allocation, without repeatedly copying intermediate
+expanded documents. A custom parser allocates its own result before Yoink can
+check that result's size, so custom code remains responsible for its allocations.
+Input accounting covers the root and built-in source reads. Custom parsers must
+bound their own I/O as well as allocations.
+Recognized nested directive lines must be shorter than 64 KiB to bound command
+tokenization. Ordinary included lines can be longer. At the requested
+depth boundary a remaining directive counts as ordinary text.</p>
+<p>For an operation or byte limit, test <code>errors.Is(err, yoink.ErrLimitExceeded)</code>
+or inspect the <a href="#library-api-and-errors">limit details</a>. The earlier of
+the caller's deadline and <code>Timeout</code> governs cooperative work. Check
+<code>errors.Is(err, context.DeadlineExceeded)</code> for a timeout. Blocking
+readers or callbacks can <a href="#cancellation-and-completion">delay completion</a>
+past that deadline.</p>

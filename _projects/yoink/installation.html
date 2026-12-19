@@ -1,0 +1,172 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Yoink · Installation"
+intro: "Run the Yoink v0.2.0 command-line tool on Linux, macOS or Windows."
+project_nav: "nav-project.html"
+project_id: "yoink"
+project_name: "Yoink"
+nav_label: "Installation"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/yoink"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/yoink"
+---
+<h1 id="yoink-installation">Yoink installation</h1>
+<p>Run the Yoink v0.2.0 command-line tool on Linux, macOS or Windows.</p>
+<h2 id="introduction">Introduction</h2>
+<p>If you want to try Yoink in one folder, download the executable and
+keep it beside the files you want to combine. If you already use Go
+and want to run the command in several projects, <a href="#install-with-go">install with Go</a>.
+If your application will call Yoink directly, <a href="/projects/yoink/cookbook.html#compose-a-file-in-go">add the Go library</a>
+and skip the command-line installation.</p>
+<h3 id="prerequisites">Prerequisites</h3>
+<p>You need an internet connection to download Yoink and a folder where
+you can save files. Use a new folder so extraction cannot overwrite
+anything you want to keep. To follow the Go installation route, you
+also need Go 1.24.4 or newer.</p>
+<h2 id="open-a-terminal">Open a terminal</h2>
+<p>In your file manager, open the desktop and use <strong>New Folder</strong> to create
+a working folder. Name it <code>yoink-demo</code> for the Quickstart. For a cookbook
+example, give it a new name such as <code>yoink-poem</code>. If you already made the
+folder, open it now.</p>
+<p>A terminal is a window for typing commands. Its current folder determines
+where the commands look for the files you name.</p>
+<ul>
+<li><strong>Windows</strong>. In File Explorer, open your folder. Click the address bar,
+type <code>powershell</code> in place of the path and press Enter.</li>
+<li><strong>macOS</strong>. Press Command-Space, type <code>Terminal</code> and press Return. Type
+<code>cd</code> followed by a space. Drag your folder from Finder into
+Terminal to insert its path, then press Return.</li>
+<li><strong>Linux</strong>. Open your folder in your file manager. Right-click an empty
+area and choose <strong>Open in Terminal</strong>. If your file manager lacks that option,
+open Terminal from the application menu. Type <code>cd</code> followed by a space,
+drag the folder into Terminal and press Enter.</li>
+</ul>
+<p>Type <code>pwd</code> and press Enter. The last part of the path should be the
+folder you opened. If it differs, reopen the terminal using the steps
+above. Run <code>ls</code> to list the files in that folder.</p>
+<p>If you opened this page from an example, return to that example once
+your terminal is ready. To install the executable, continue below.</p>
+<p>If you already installed Yoink, try <code>yoink -h</code>. If you see <code>Usage:</code>,
+choose <strong>Installed</strong> in the <a href="/projects/yoink/learn.html#1-create-the-example">Quickstart</a>
+or <a href="/projects/yoink/cookbook.html#find-an-example">cookbook</a>. If the shell cannot find
+the command, continue below.</p>
+<h2 id="choose-a-download">Choose a download</h2>
+<p>Start with <a href="#open-a-terminal">a terminal open in your working folder</a>.
+Find your system in the list. The processor determines which of the two
+files for your system will run.</p>
+<ul>
+<li><strong>Linux</strong>. Run <code>uname -m</code>. Choose <strong>x86-64</strong> for <code>x86_64</code> or <strong>ARM64</strong> for <code>aarch64</code> or <code>arm64</code>.</li>
+<li><strong>macOS</strong>. Open the Apple menu and choose <strong>About This Mac</strong>. Choose <strong>ARM64</strong> for an Apple chip or <strong>x86-64</strong> for an Intel processor.</li>
+<li><strong>Windows</strong>. Open <strong>Settings</strong>, then <strong>System</strong>, then <strong>About</strong>. Under <strong>System type</strong>, choose <strong>x86-64</strong> for an x64-based processor or <strong>ARM64</strong> for an ARM-based processor on 64-bit Windows.</li>
+</ul>
+<p>If none matches, these downloads don't cover your system. Check the
+<a href="https://github.com/tedla-brandsema/yoink/releases/tag/v0.2.0">release files</a>
+before going further.</p>
+<p>Download the archive in your row. Move it from Downloads into the folder
+you opened above. Keep the original filename and leave it compressed.
+If your browser extracts it automatically, use <strong>Save Link As</strong> to save
+the archive. Run <code>ls</code> in the terminal and look for the exact filename.</p>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>GitHub download</th>
+<th>Command to check the file</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux x86-64</td>
+<td><a href="https://github.com/tedla-brandsema/yoink/releases/download/v0.2.0/yoink_0.2.0_linux_amd64.tar.gz">yoink_0.2.0_linux_amd64.tar.gz</a></td>
+<td><code>sha256sum yoink_0.2.0_linux_amd64.tar.gz</code></td>
+</tr>
+<tr>
+<td>Linux ARM64</td>
+<td><a href="https://github.com/tedla-brandsema/yoink/releases/download/v0.2.0/yoink_0.2.0_linux_arm64.tar.gz">yoink_0.2.0_linux_arm64.tar.gz</a></td>
+<td><code>sha256sum yoink_0.2.0_linux_arm64.tar.gz</code></td>
+</tr>
+<tr>
+<td>macOS x86-64</td>
+<td><a href="https://github.com/tedla-brandsema/yoink/releases/download/v0.2.0/yoink_0.2.0_darwin_amd64.tar.gz">yoink_0.2.0_darwin_amd64.tar.gz</a></td>
+<td><code>shasum -a 256 yoink_0.2.0_darwin_amd64.tar.gz</code></td>
+</tr>
+<tr>
+<td>macOS ARM64</td>
+<td><a href="https://github.com/tedla-brandsema/yoink/releases/download/v0.2.0/yoink_0.2.0_darwin_arm64.tar.gz">yoink_0.2.0_darwin_arm64.tar.gz</a></td>
+<td><code>shasum -a 256 yoink_0.2.0_darwin_arm64.tar.gz</code></td>
+</tr>
+<tr>
+<td>Windows x86-64</td>
+<td><a href="https://github.com/tedla-brandsema/yoink/releases/download/v0.2.0/yoink_0.2.0_windows_amd64.zip">yoink_0.2.0_windows_amd64.zip</a></td>
+<td><code>Get-FileHash -Algorithm SHA256 yoink_0.2.0_windows_amd64.zip</code></td>
+</tr>
+<tr>
+<td>Windows ARM64</td>
+<td><a href="https://github.com/tedla-brandsema/yoink/releases/download/v0.2.0/yoink_0.2.0_windows_arm64.zip">yoink_0.2.0_windows_arm64.zip</a></td>
+<td><code>Get-FileHash -Algorithm SHA256 yoink_0.2.0_windows_arm64.zip</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="check-and-extract-the-archive">Check and extract the archive</h2>
+<ol>
+<li>Run the command in your row. It prints a SHA-256 checksum, a fingerprint of the downloaded file. In PowerShell, look under <code>Hash</code>.</li>
+<li>Open <a href="https://github.com/tedla-brandsema/yoink/releases/download/v0.2.0/SHA256SUMS">SHA256SUMS</a> in a text editor. Find the line ending with your archive's filename. Compare all 64 characters of the hash, ignoring letter case. If they differ, stop. Download the file again and repeat the check before extracting anything.</li>
+<li>Extract the executable for your system.
+<ul>
+<li><strong>Linux or macOS</strong>. With only the one verified archive in the folder, run <code>tar -xzf yoink_0.2.0_*.tar.gz yoink</code>. The star matches the system and processor in the filename. The last word selects just the executable.</li>
+<li><strong>Windows</strong>. Right-click the ZIP file, choose <strong>Extract All</strong>, open the extracted folder and move <code>yoink.exe</code> into your working folder.</li>
+</ul>
+</li>
+<li>Run <code>ls</code> again. You should see the executable alongside the archive. Run the help command for your download.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Download</th>
+<th>Help command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux or macOS</td>
+<td><code>./yoink -h</code></td>
+</tr>
+<tr>
+<td>Windows PowerShell</td>
+<td><code>.\yoink.exe -h</code></td>
+</tr>
+</tbody>
+</table>
+<p>Look for <code>Usage:</code>. The prefix tells the shell to use the executable in
+this folder. When trying another example in a new folder, copy the
+executable there too. If the command is missing, check <code>pwd</code> and <code>ls</code>
+before trying again. The release builds are unsigned. If your system
+blocks the executable, leave its protections in place and use the Go
+option if available.</p>
+<p>Return to <a href="/projects/yoink/learn.html#1-create-the-example">Create the example</a> or
+<a href="/projects/yoink/cookbook.html#find-an-example">choose a cookbook example</a>.</p>
+<h2 id="install-with-go">Install with Go</h2>
+<p>Run <code>go version</code> in <a href="#open-a-terminal">your terminal</a>. You need
+<a href="https://go.dev/dl/">Go</a> 1.24.4 or newer. The first command below builds and installs
+the executable. Run the second only after the first succeeds.</p>
+<pre><code class="language-sh">go install github.com/tedla-brandsema/yoink/cmd/yoink@v0.2.0
+yoink -h
+</code></pre>
+<p>If <code>yoink -h</code> prints <code>Usage:</code>, use <strong>Installed</strong> in the
+<a href="/projects/yoink/learn.html#1-create-the-example">Quickstart</a> or <a href="/projects/yoink/cookbook.html#find-an-example">cookbook</a>.</p>
+<p>If the install succeeded but your shell cannot find <code>yoink</code>, the
+installation directory may be missing from <code>PATH</code>, the list of folders
+the shell searches for commands.</p>
+<ol>
+<li>Run <code>go env GOBIN</code>. If it prints a path, open that folder in your file manager.
+If it prints nothing, run <code>go env GOPATH</code> and open the <code>bin</code> folder inside the directory it prints.</li>
+<li>Copy <code>yoink</code> or <code>yoink.exe</code> into your working folder.</li>
+<li>Run <code>./yoink -h</code> on Linux or macOS, or <code>.\yoink.exe -h</code> in PowerShell.
+Look for <code>Usage:</code>. Use the download row in the examples because
+you are running a local copy.</li>
+</ol>
+<p>To call Yoink from a Go program, <a href="/projects/yoink/cookbook.html#compose-a-file-in-go">add the library to a module</a>.
+That example needs no separate command-line installation.</p>

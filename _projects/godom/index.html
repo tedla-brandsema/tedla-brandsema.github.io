@@ -1,0 +1,52 @@
+---
+layout: code
+type: overview
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "godom"
+intro: "godom helps Go programs find, read and change HTML by the structure of the page. You can work directly with the tree your parser already produced."
+project_nav: "nav-project.html"
+project_id: "godom"
+project_name: "godom"
+nav_label: "Overview"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/godom"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/godom"
+software_schema: true
+---
+<h1 id="godom-overview">godom overview</h1>
+<p>godom helps Go programs find, read and change HTML by the structure of
+the page. You can work directly with the tree your parser already produced.</p>
+<h2 id="introduction">Introduction</h2>
+<p>A page can repeat the same text and links in several places. A change
+that belongs in one section can easily reach another if you search
+for the words alone. Even a small change in formatting can break code
+that relies on a particular spelling of the markup.</p>
+<p>With godom, you describe what matters about an element. You can identify
+it by its attributes, its position among other elements or the section
+it belongs to. The same search can collect information for another
+program or give you the exact nodes to edit.</p>
+<p>The root package, <strong>dom</strong>, works directly on Go's parsed HTML nodes.
+It can search, move, copy and edit parts of a document, then turn the
+result back into HTML. You can keep using your existing parser and
+pass the same nodes between the different parts of your program.</p>
+<h2 id="choosing-a-package">Choosing a package</h2>
+<p>Start with <strong>dom</strong> if you want to express your rules in Go. It works
+on its own. Two optional packages give you other ways to work with
+the same document.</p>
+<ul>
+<li><strong>css</strong> lets you use CSS selectors where you would otherwise write
+a Go matching function. You can reuse a selector across documents.</li>
+<li><strong>webdom</strong> gives you methods familiar from the browser's Document
+Object Model. You can switch between those methods and the root
+package without copying the document.</li>
+</ul>
+<p>All three work on the HTML you supply. They don't load a site, execute
+its JavaScript or calculate how the page will look in a browser.</p>
+<h2 id="where-to-go-next">Where to go next</h2>
+<ul>
+<li><a href="/projects/godom/learn.html">Quickstart</a> shows how to change one menu link while leaving an identical link in the footer alone.</li>
+<li><a href="/projects/godom/architecture.html">Architecture</a> explains how searches and edits share the same tree and when to make a copy.</li>
+<li><a href="/projects/godom/cookbook.html">Cookbook</a> has runnable examples for filtering links, moving items and wrapping content.</li>
+<li><a href="/projects/godom/reference.html">API reference</a> covers the operations, their failure modes and which selectors your version supports.</li>
+</ul>

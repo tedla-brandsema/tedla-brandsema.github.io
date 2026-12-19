@@ -32,10 +32,9 @@ The writing is authored analysis, not neutral reference. It uses specific, recur
 ## Projects
 
 - [Tagex](https://tedla.dev/projects/tagex/index.html)
+- [Yoink](https://tedla.dev/projects/yoink/index.html)
 - [Valex](https://tedla.dev/projects/valex/index.html)
-- [yoink — Guide 1: Working with Files](https://tedla.dev/projects/yoink/guides/guide-1-working-with-files.html)
-- [yoink — Guide 2: The Address Argument](https://tedla.dev/projects/yoink/guides/guide-2-the-address-argument.html)
-- [yoink — Guide 3: Creating Your Own Command](https://tedla.dev/projects/yoink/guides/guide-3-creating-your-own-command.html)
+- [godom](https://tedla.dev/projects/godom/index.html)
 
 ## Optional
 

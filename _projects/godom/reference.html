@@ -1,0 +1,385 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "godom · API reference"
+intro: "Choose where to search, what to match and how to change the result. The root package works directly with *html.Node. CSS selectors and browser-style methods are optional."
+project_nav: "nav-project.html"
+project_id: "godom"
+project_name: "godom"
+nav_label: "API reference"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/godom"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/godom"
+---
+<h1 id="api-reference">API reference</h1>
+<p>Choose where to search, what to match and how to change the result.
+The root package works directly with <code>*html.Node</code>. CSS selectors and
+browser-style methods are optional.</p>
+<h2 id="packages-and-versions">Packages and versions</h2>
+<p><a href="/projects/godom/learn.html#add-godom-to-your-program">Install godom</a> once. All three
+packages ship in the same Go module. The package links below give full
+signatures for v0.2.1, the version used by the <a href="/projects/godom/learn.html">Quickstart</a>
+and <a href="/projects/godom/cookbook.html">cookbook</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Package</th>
+<th>Import path</th>
+<th>Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://pkg.go.dev/github.com/tedla-brandsema/godom@v0.2.1">dom</a></td>
+<td><code>github.com/tedla-brandsema/godom</code></td>
+<td>Go matchers, traversal, edits and rendering</td>
+</tr>
+<tr>
+<td><a href="https://pkg.go.dev/github.com/tedla-brandsema/godom@v0.2.1/css">css</a></td>
+<td><code>github.com/tedla-brandsema/godom/css</code></td>
+<td>Turning a selector into a reusable <code>dom.Matcher</code></td>
+</tr>
+<tr>
+<td><a href="https://pkg.go.dev/github.com/tedla-brandsema/godom@v0.2.1/webdom">webdom</a></td>
+<td><code>github.com/tedla-brandsema/godom/webdom</code></td>
+<td>Document, element and text methods familiar from the browser</td>
+</tr>
+</tbody>
+</table>
+<p>If you already have a tree, pass it directly to <code>dom</code>. To start from
+an <code>io.Reader</code>, <code>html.Parse(r)</code> from <code>golang.org/x/net/html</code> returns
+<code>(*html.Node, error)</code>. Alternatively, <code>webdom.Parse(r)</code> returns
+<code>(*webdom.Document, error)</code>. Both parse HTML in memory.</p>
+<h2 id="finding-nodes">Finding nodes</h2>
+<p>The calls below belong to <code>dom</code>. A descendant can be any number of
+levels down. A child is exactly one level down.</p>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Candidates and result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FindNode(root, match)</code></td>
+<td>First matching descendant in document order or <code>nil</code>. Excludes <code>root</code>.</td>
+</tr>
+<tr>
+<td><code>FindNodes(root, match)</code></td>
+<td>Slice of matching descendants in document order. Excludes <code>root</code>. Check <code>len</code> before indexing.</td>
+</tr>
+<tr>
+<td><code>Closest(n, match)</code></td>
+<td>Start at <code>n</code> and follow parents. Return the nearest match or <code>nil</code>.</td>
+</tr>
+<tr>
+<td><code>Walk(n, visit)</code></td>
+<td>Visit <code>n</code> and its descendants. Returning <code>false</code> skips that node's children and allows other branches to continue.</td>
+</tr>
+<tr>
+<td><code>ChildElements(n)</code></td>
+<td>Direct element children in order. Skip text and comments.</td>
+</tr>
+<tr>
+<td><code>FirstElement(n)</code> and <code>LastElement(n)</code></td>
+<td>First or last element child, or <code>nil</code>.</td>
+</tr>
+<tr>
+<td><code>NextElement(n)</code> and <code>PrevElement(n)</code></td>
+<td>Nearest element sibling in the given direction, or <code>nil</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Collect matches with <code>FindNodes</code> before moving or removing nodes.
+A <code>Walk</code> visitor must leave the current node in place. To iterate over
+all node types and break early, use the <code>ChildNodes</code>, <code>Ancestors</code> or
+<code>Descendants</code> iterator on a non-nil <code>html.Node</code>.</p>
+<h3 id="matchers">Matchers</h3>
+<p>A <code>dom.Matcher</code> is a <code>func(*html.Node) bool</code>. Pass a Go function of
+your own or combine the helpers below.</p>
+<table>
+<thead>
+<tr>
+<th>Matcher</th>
+<th>Condition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ByTag(tag)</code></td>
+<td>Element name matches, ignoring case.</td>
+</tr>
+<tr>
+<td><code>ByID(id)</code> and <code>ByClass(class)</code></td>
+<td>Exact ID or a single class among the classes on the element.</td>
+</tr>
+<tr>
+<td><code>ByAttr(name)</code></td>
+<td>The attribute is present, even if its value is empty.</td>
+</tr>
+<tr>
+<td><code>ByAttrVal(name, value)</code></td>
+<td>The attribute is present and the value matches exactly. No URL resolution takes place.</td>
+</tr>
+<tr>
+<td><code>MatchAll(rules...)</code></td>
+<td>Try in order and stop at the first failure. With no arguments every node matches.</td>
+</tr>
+<tr>
+<td><code>Inside(match)</code></td>
+<td>An ancestor matches. Start at the parent and include ancestors above the search root.</td>
+</tr>
+</tbody>
+</table>
+<p>This fragment selects every anchor inside a menu. Put cheap checks
+before searches through the ancestors.</p>
+<pre><code class="language-go">match := dom.MatchAll(dom.ByTag(&quot;a&quot;), dom.Inside(dom.ByTag(&quot;nav&quot;)))
+links := dom.FindNodes(doc, match)
+</code></pre>
+<p>For an immediate parent requirement, use a custom matcher or a
+<a href="/projects/godom/cookbook.html#choose-a-direct-link">child selector</a>.</p>
+<h2 id="css-selectors">CSS selectors</h2>
+<p><code>css.Compile(selector)</code> returns <code>(dom.Matcher, error)</code>. Handle the error
+before searching. A valid selector may return no matches, while
+<code>a:hover</code> produces a compilation error. <code>css.MustCompile(selector)</code>
+panics on an invalid selector. Reserve it for fixed selectors you test
+with your program.</p>
+<p>A compiled matcher can be reused across documents and goroutines.
+Coordinate edits to any tree another goroutine is reading.
+The selector support below also applies to <code>webdom</code> queries.</p>
+<h3 id="available-in-v021">Available in v0.2.1</h3>
+<ul>
+<li>Elements, IDs and classes such as <code>a</code>, <code>*</code>, <code>#main</code> and <code>.external</code></li>
+<li>Attributes <code>[a]</code>, <code>[a=v]</code>, <code>[a~=v]</code>, <code>[a|=v]</code>, <code>[a^=v]</code>, <code>[a$=v]</code> and <code>[a*=v]</code>
+with optional comparison flags <code>i</code> and <code>s</code></li>
+<li>Descendants <code>A B</code>, children <code>A &gt; B</code>, adjacent siblings <code>A + B</code>,
+subsequent siblings <code>A ~ B</code> and lists <code>A, B</code></li>
+<li><code>:not()</code>, <code>:first-child</code>, <code>:last-child</code> and <code>:nth-child()</code></li>
+</ul>
+<h3 id="unreleased-on-main">Unreleased on main</h3>
+<p>The <a href="https://github.com/tedla-brandsema/godom/blob/main/CHANGELOG.md#unreleased">development version</a> adds these
+features beyond v0.2.1.</p>
+<ul>
+<li>Logic with <code>:is()</code>, <code>:where()</code> and <code>:has()</code></li>
+<li>Position with <code>:root</code>, <code>:scope</code>, <code>:empty</code>, <code>:only-child</code>, <code>:nth-last-child()</code>,
+<code>:first-of-type</code>, <code>:last-of-type</code>, <code>:only-of-type</code>, <code>:nth-of-type()</code> and <code>:nth-last-of-type()</code></li>
+<li>Form state with <code>:checked</code>, <code>:disabled</code>, <code>:enabled</code>, <code>:required</code> and <code>:optional</code></li>
+</ul>
+<p>On this version, <code>css.CompileScoped(selector, scope)</code> sets the element
+that <code>:scope</code> matches. <code>css.Compile</code> and a nil or non-element scope use
+the document's root element. On v0.2.1 use <a href="/projects/godom/cookbook.html#count-only-the-outer-list-items">ChildElements</a>
+to select direct children without <code>:scope</code>.</p>
+<p>Form state comes from the markup. Two radio buttons in a group with
+the <code>checked</code> attribute both match <code>:checked</code>. An invalid selector
+inside <code>:is()</code> or <code>:where()</code> causes a compilation error. See the
+<a href="https://github.com/tedla-brandsema/godom/blob/main/css/css.go">selector implementation notes</a> for browser differences.</p>
+<h3 id="good-to-know">Good to know</h3>
+<p>Searches with <code>dom</code> visit the contents of <code>template</code> elements even when
+using a CSS matcher. A <code>webdom</code> document query skips those contents.
+<a href="/projects/godom/architecture.html#who-decides-what-matches">Traversal and matching</a>
+determine different parts of the result.</p>
+<h2 id="changing-nodes">Changing nodes</h2>
+<p>The operations below are in <code>dom</code>. They take pointers to existing nodes.
+An attached node moves when inserted somewhere else. Use <code>CloneDeep</code>
+first to keep an independent copy. The root functions accept nil node
+arguments. Check the return value to see whether an edit succeeded.</p>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NewElement(tag)</code> and <code>NewText(text)</code></td>
+<td>Create detached nodes. Element names are lowercased without further validation.</td>
+</tr>
+<tr>
+<td><code>CloneShallow(n)</code> and <code>CloneDeep(n)</code></td>
+<td>Copy the node and its attributes. Only the deep copy includes descendants.</td>
+</tr>
+<tr>
+<td><code>Contains(ancestor, n)</code></td>
+<td>True when <code>n</code> is the ancestor itself or a descendant of it.</td>
+</tr>
+<tr>
+<td><code>MoveNode(parent, n, before)</code></td>
+<td>Insert <code>n</code> before a child of <code>parent</code>. A nil <code>before</code> appends.</td>
+</tr>
+<tr>
+<td><code>InsertBefore(n, ref)</code> and <code>InsertAfter(n, ref)</code></td>
+<td>Move <code>n</code> alongside <code>ref</code> under its parent.</td>
+</tr>
+<tr>
+<td><code>PrependNodes(dst, nodes...)</code> and <code>AppendNodes(dst, nodes...)</code></td>
+<td>Move nodes in the given order to the start or end of <code>dst</code>.</td>
+</tr>
+<tr>
+<td><code>MoveChildren(dst, src)</code></td>
+<td>Move all children of <code>src</code> to the end of <code>dst</code>.</td>
+</tr>
+<tr>
+<td><code>ReplaceNode(oldNode, newNode)</code></td>
+<td>Put <code>newNode</code> in the old node's place and detach the old node.</td>
+</tr>
+<tr>
+<td><code>WrapNode(n, wrapper)</code></td>
+<td>Put <code>wrapper</code> in the old position and make <code>n</code> its last child.</td>
+</tr>
+<tr>
+<td><code>UnwrapNode(n)</code></td>
+<td>Replace <code>n</code> with its children in order. An empty node disappears.</td>
+</tr>
+<tr>
+<td><code>RemoveNode(n)</code> and <code>RemoveChildren(n)</code></td>
+<td>Detach the node or all its children. No return value. Removing a detached node does nothing.</td>
+</tr>
+</tbody>
+</table>
+<p><code>MoveNode</code> returns <code>false</code> without detaching anything if a move would
+create a cycle, the destination can't hold children, or a non-nil
+insertion point is the moving node or isn't a child of the destination.
+The <a href="/projects/godom/cookbook.html#reorder-a-list">list recipe</a> shows a refused move.</p>
+<p><strong>Bulk moves can be partial.</strong> <code>AppendNodes</code> and <code>PrependNodes</code> return
+<code>false</code> if any move fails. They still move eligible nodes.
+<code>MoveChildren</code> checks the source and destination before moving any
+children.</p>
+<h3 id="attributes-and-classes">Attributes and classes</h3>
+<p>Attribute names are case-sensitive in <code>dom</code>. The parser lowercases
+ordinary HTML attribute names.</p>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Attr(n, name)</code></td>
+<td>Return <code>(value, present)</code>. Use the boolean to distinguish a missing attribute from an empty one.</td>
+</tr>
+<tr>
+<td><code>SetAttr(n, name, value)</code></td>
+<td>Add or replace the attribute. Return <code>false</code> for an invalid name or a non-element.</td>
+</tr>
+<tr>
+<td><code>RemoveAttr(n, name)</code></td>
+<td>Remove the attribute if present.</td>
+</tr>
+<tr>
+<td><code>HasClass(n, class)</code></td>
+<td>Test membership of one class.</td>
+</tr>
+<tr>
+<td><code>AddClass(n, names...)</code></td>
+<td>Add missing classes. Return <code>false</code> for a non-element.</td>
+</tr>
+<tr>
+<td><code>RemoveClass(n, names...)</code></td>
+<td>Remove the specified classes.</td>
+</tr>
+</tbody>
+</table>
+<p><code>dom.AddClass</code> and <code>dom.RemoveClass</code> accept several space-separated
+names in one string. <code>webdom.ClassList</code> takes separate tokens.</p>
+<h2 id="text-and-html">Text and HTML</h2>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dom.Text(n)</code></td>
+<td>Concatenate descendant text, including script and style contents. For a text or comment node itself, return its data.</td>
+</tr>
+<tr>
+<td><code>dom.SetText(n, text)</code></td>
+<td>Replace the children of an element with literal text. An empty string clears it. For a text or comment node, change its data. Return <code>false</code> if refused.</td>
+</tr>
+<tr>
+<td><code>dom.RenderNode(n)</code></td>
+<td>Return <code>(string, error)</code> for the node and its descendants.</td>
+</tr>
+<tr>
+<td><code>dom.InnerHTML(n)</code></td>
+<td>Return <code>(string, error)</code> for the contents, without the outer element.</td>
+</tr>
+<tr>
+<td><code>dom.SetInnerHTML(n, s)</code></td>
+<td>Parse a fragment in the element's context. Replace the children on success. On error leave them unchanged.</td>
+</tr>
+</tbody>
+</table>
+<p>Rendering a nil node yields an empty string and no error. To keep
+nested markup, change only the relevant text node. Calling <code>SetText</code>
+on its parent would remove the other children too. See <a href="https://github.com/tedla-brandsema/godom/blob/main/README.md#usage">the rendering
+example</a> for the difference between stored text and
+escaped output.</p>
+<h3 id="untrusted-input">Untrusted input</h3>
+<p>godom does not sanitize HTML. <code>SetInnerHTML</code> can insert scripts. The
+renderer escapes text in ordinary paragraphs and escapes attribute
+values, but a link can still contain a <code>javascript:</code> URL. Elements
+such as <code>script</code> and <code>style</code> use raw text. Use trusted tag names,
+validate destinations and sanitize untrusted markup before serving it.</p>
+<h2 id="webdom">webdom</h2>
+<p>Use <code>webdom.Parse</code> for browser-style methods, or convert an existing
+node with <code>AsDocument</code>, <code>AsElement</code> or <code>AsText</code>. Conversion returns
+nil for a missing node or the wrong type. <code>HTMLNode()</code> gives you the
+original pointer. Check for nil before calling a method.</p>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Methods and behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Navigate a document</td>
+<td><code>DocumentElement()</code>, <code>Head()</code>, <code>Body()</code> and <code>GetElementByID(id)</code> return elements or nil. <code>Title()</code> and <code>SetTitle(title)</code> work with the page title.</td>
+</tr>
+<tr>
+<td>Select</td>
+<td><code>QuerySelector(s)</code> returns the first matching descendant and <code>QuerySelectorAll(s)</code> a slice. Both return an error for invalid syntax. A valid query can return nil.</td>
+</tr>
+<tr>
+<td>Test a relationship</td>
+<td><code>Matches(s)</code> tests the element itself. <code>Closest(s)</code> checks it and then its ancestors. Both can return a selector error.</td>
+</tr>
+<tr>
+<td>Follow links</td>
+<td><code>ParentElement()</code>, <code>Children()</code> and the element sibling methods skip non-elements. <code>Contains</code> and <code>IsConnected</code> account for template boundaries.</td>
+</tr>
+<tr>
+<td>Create</td>
+<td><code>CreateElement(tag)</code> panics for an invalid name. <code>CreateTextNode(text)</code> creates text for insertion.</td>
+</tr>
+<tr>
+<td>Edit attributes</td>
+<td><code>GetAttribute</code> reports presence. <code>SetAttribute</code> returns an error for invalid names. <code>ClassList().Add</code> rejects empty tokens and tokens containing spaces. <code>Dataset().Get(&quot;userId&quot;)</code> reads <code>data-user-id</code>.</td>
+</tr>
+<tr>
+<td>Move nodes</td>
+<td><code>Append</code>, <code>Prepend</code>, <code>Before</code>, <code>After</code> and <code>ReplaceWith</code> accept nodes. Pass a text node for a literal string. A rejected <code>Append</code> leaves the tree unchanged.</td>
+</tr>
+<tr>
+<td>Change contents</td>
+<td><code>SetTextContent</code> writes text. <code>SetInnerHTML</code> and <code>SetOuterHTML</code> parse markup. Check the returned error.</td>
+</tr>
+<tr>
+<td>Serialize</td>
+<td><code>InnerHTML()</code> gives the contents, <code>OuterHTML()</code> includes the element and <code>Document.HTML()</code> renders the document. Each returns a string and an error.</td>
+</tr>
+</tbody>
+</table>
+<p>A slice of results keeps its original membership. The nodes in it
+can still change. See <a href="/projects/godom/architecture.html#one-tree-two-apis">one tree, two APIs</a>
+and <a href="/projects/godom/cookbook.html#add-a-badge-after-a-link">the badge example</a>.</p>

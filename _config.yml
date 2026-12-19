@@ -58,3 +58,15 @@ defaults:
       path: "_projects/tagex/parameters.html"
     values:
       redirect_from: /projects/tagex/guides/guide-5-custom-converters-and-semantic-parsing.html
+  - scope:
+      path: "_projects/yoink/learn.html"
+    values:
+      redirect_from: /projects/yoink/guides/guide-1-working-with-files.html
+  - scope:
+      path: "_projects/yoink/reference.html"
+    values:
+      redirect_from: /projects/yoink/guides/guide-2-the-address-argument.html
+  - scope:
+      path: "_projects/yoink/cookbook.html"
+    values:
+      redirect_from: /projects/yoink/guides/guide-3-creating-your-own-command.html

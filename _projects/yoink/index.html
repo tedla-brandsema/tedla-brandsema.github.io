@@ -1,55 +1,49 @@
 ---
 layout: code
 type: overview
-date: 2026-02-03T14:08:35+01:00
-author: Tedla Brandsema
-title: Yoink
-intro: Include full or partial files from local and remote HTTP(S) sources with a simple line-based Go library.
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Yoink"
+intro: "Yoink lets you maintain shared content in one place and reuse it across multiple documents. It works with text from local files and URLs and is available as a command-line tool and a Go library."
+project_nav: "nav-project.html"
+project_id: "yoink"
+project_name: "Yoink"
+nav_label: "Overview"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/yoink"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/yoink"
 software_schema: true
-software_name: Yoink
-software_programming_language: Go
-software_runtime_platform: Go
-software_code_repository: https://github.com/tedla-brandsema/yoink
-software_package_url: https://pkg.go.dev/github.com/tedla-brandsema/yoink
-project_nav: nav-yoink.html
 ---
-
-<h1>{{ page.title }}</h1>
-
-<p>Yoink is a stripped-down version of the <a target="_blank" rel="noopener noreferrer"
-        href="https://pkg.go.dev/golang.org/x/tools/present">GO present tool</a>. Yoink is built to include
-    (partial) files into other
-    files, from local or remote sources, over HTTP(S).</p>
-
-<p>You can extend Yoink by creating your own commands.</p>
-
-<p>Yoink is available as a library or as a commandline tool. For instructions on how to build and use Yoink via the
-    commandline, see the <a target="_blank" rel="noopener noreferrer"
-        href="/projects/yoink/guides/yoink-on-the-commandline.html">Yoink On The
-        Commandline</a> guide.</p>
-
-<div class="alert-note" role="note" aria-live="polite">
-    <strong>Note:</strong> Yoink is a line-based, flat-include library. It has no contextual awareness of any
-    hierarchical/nested structures. You can use Yoink in such structures (e.g. HTML, JSON, etc.), but know that
-    you can end up with invalid output.
-</div>
-
-
-<section class="divider">
-    <h2>Why Yoink?</h2>
-    <p>The GO present tool:
-    <ol>
-        <li>produces either Markdown or HTML;</li>
-        <li>parses commands sequentially and not concurrently;</li>
-        <li>does not possess the ability to include remote files over HTTP(S).</li>
-    </ol>
-    </p>
-    <p>The existing API of the GO present tool does offer the ability to expand it to include remote files over
-        HTTP(S), but it is not exposed in a way that makes it easy to use. As for points one (output format) and
-        two (sequential parsing), those are tightly integrated into the parser and not achievable within the bounds
-        of the API.</p>
-
-    <p>This, by no means, is meant as criticism. The GO present tool was made with a very specific task in mind,
-        and it executes that task splendidly. Yoink was made for another use case and the GO present
-        tool is an ideal springboard to achieve that purpose.</p>
-</section>
+<h1 id="yoink-overview">Yoink overview</h1>
+<p>Yoink lets you maintain shared content in one place and reuse it across
+multiple documents. It works with text from local files and URLs and
+is available as a command-line tool and a Go library.</p>
+<h2 id="introduction">Introduction</h2>
+<p>When several documents share the same content, a single correction
+can mean tracking down every copy. Miss one and the documents disagree.
+The more places you reuse the material, the harder it becomes to know
+which version to trust.</p>
+<p>With Yoink, the content stays where you maintain it. Each document
+refers to the original and specifies how much to include. One can use
+an entire file while another quotes a few lines. Each keeps its own
+structure, formatting and explanation around the shared text.</p>
+<p>You make the correction once. Yoink reads the source each time it
+generates a document. Include that step in your build and every
+document you rebuild picks up the correction.</p>
+<p>The way you organize the source material can also differ from the way
+you present it. Authors can maintain sections independently and combine
+them in different orders for different audiences.</p>
+<h2 id="where-to-go-next">Where to go next</h2>
+<ul>
+<li><strong><a href="/projects/yoink/learn.html">Quickstart</a></strong>. Try Yoink by generating a README from a
+runnable example. Change the code and see how the snippet stays in sync.</li>
+<li><strong><a href="/projects/yoink/architecture.html">Architecture</a></strong>. See how Yoink finds its inputs,
+reads them concurrently and preserves their order.</li>
+<li><strong><a href="/projects/yoink/cookbook.html">Cookbook</a></strong>. See how to <a href="/projects/yoink/cookbook.html#update-two-documents-with-one-edit">update two documents with one edit</a>,
+follow nested includes or add your own command.</li>
+<li><strong><a href="/projects/yoink/reference.html">API reference</a></strong>. Look up command-line flags, selection
+syntax, Go functions, errors and resource limits.</li>
+<li><strong><a href="/projects/yoink/installation.html">Installation</a></strong>. Get the executable for your system
+or <a href="/projects/yoink/cookbook.html#compose-a-file-in-go">use the library in a Go application</a>.</li>
+</ul>
+<p><a href="https://pkg.go.dev/github.com/tedla-brandsema/yoink@v0.2.0">Go package documentation</a> · <a href="https://github.com/tedla-brandsema/yoink/blob/main/CHANGELOG.md">Release history</a></p>

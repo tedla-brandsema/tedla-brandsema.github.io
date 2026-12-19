@@ -1,0 +1,476 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "godom · Cookbook"
+intro: "Find a recipe for selecting links, reorganizing a page or adding markup to an existing document."
+project_nav: "nav-project.html"
+project_id: "godom"
+project_name: "godom"
+nav_label: "Cookbook"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/godom"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/godom"
+---
+<h1 id="cookbook">Cookbook</h1>
+<p><a href="#find-an-example">Find a recipe</a> for selecting links, reorganizing a
+page or adding markup to an existing document.</p>
+<h2 id="introduction">Introduction</h2>
+<p>An HTML edit often depends on what surrounds the target. A table needs
+a new parent so it can scroll independently. A badge needs to sit
+after a link so clicking it doesn't follow the link. Moving a list
+item should carry its contents along and leave just one copy.</p>
+<p>The first four examples use only <code>dom</code> and the HTML parser. The others
+show when an optional CSS selector or a browser-style method makes a
+rule easier to express. You can start with any recipe.</p>
+<h3 id="prerequisites">Prerequisites</h3>
+<p>You'll need Go 1.26 or newer, a plain-text editor and internet access
+for the initial downloads. The programs use HTML strings in memory.
+They print results without visiting any of the links.</p>
+<ol>
+<li><a href="/projects/godom/learn.html#prepare-a-working-folder">Open a terminal in a new folder</a>
+and <a href="/projects/godom/learn.html#add-godom-to-your-program">add godom v0.2.1</a>. Stop
+when you see <code>go.mod</code> and <code>go.sum</code>. Use a fresh folder per recipe
+to keep earlier edits.</li>
+<li>Copy the complete Go program from your chosen recipe into your editor
+and save it as <code>main.go</code> beside <code>go.mod</code>. Check the folder with
+<code>pwd</code> and the filename with <code>ls</code>. If the editor added <code>.txt</code>,
+rename <code>main.go.txt</code> to <code>main.go</code>.</li>
+<li>Run <code>go run main.go</code> in that folder. After a change, save and repeat
+that command. If Go can't find the module, reopen the terminal in
+the folder containing <code>go.mod</code> and <code>main.go</code>.</li>
+</ol>
+<!-- raw HTML omitted -->
+<h2 id="find-an-example">Find an example</h2>
+<ol>
+<li><a href="#mark-external-links">Mark external links</a></li>
+<li><a href="#reorder-a-list">Reorder a list</a></li>
+<li><a href="#give-a-table-a-scrolling-container">Give a table a scrolling container</a></li>
+<li><a href="#count-only-the-outer-list-items">Count only the outer list items</a></li>
+<li><a href="#exclude-external-links">Exclude external links</a></li>
+<li><a href="#add-a-badge-after-a-link">Add a badge after a link</a></li>
+<li><a href="#choose-a-direct-link">Choose a direct link</a></li>
+</ol>
+<!-- raw HTML omitted -->
+<hr>
+<p><strong>Example 1 of 7</strong></p>
+<h2 id="mark-external-links">Mark external links</h2>
+<p>Suppose your publishing system writes internal links as paths like
+<code>/about</code> and every external link starts with <code>https://</code>. That convention
+gives you a way to tell readers which links will take them off the site. Add a visible label after each external link so
+it remains useful even without styling.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save this as <code>main.go</code> and run
+<code>go run main.go</code>. <code>ByTag</code> limits the candidates to anchors. A second
+matcher, <code>external</code>, applies the site's URL convention.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">package main
+
+import (
+	&quot;fmt&quot;
+	&quot;log&quot;
+	&quot;strings&quot;
+
+	dom &quot;github.com/tedla-brandsema/godom&quot;
+	&quot;golang.org/x/net/html&quot;
+)
+
+// parse returns the body of an HTML document.
+func parse(s string) *html.Node {
+	doc, err := html.Parse(strings.NewReader(s))
+	if err != nil {
+		log.Fatal(err)
+	}
+	return dom.FindNode(doc, dom.ByTag(&quot;body&quot;))
+}
+
+func printHTML(n *html.Node) {
+	s, err := dom.InnerHTML(n)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(s)
+}
+
+func main() {
+	body := parse(`&lt;p&gt;See &lt;a href=&quot;https://go.dev&quot;&gt;Go&lt;/a&gt; and &lt;a href=&quot;/about&quot;&gt;about&lt;/a&gt;.&lt;/p&gt;`)
+
+	external := func(n *html.Node) bool {
+		href, _ := dom.Attr(n, &quot;href&quot;)
+		return strings.HasPrefix(href, &quot;https://&quot;)
+	}
+	for _, a := range dom.FindNodes(body, dom.MatchAll(dom.ByTag(&quot;a&quot;), external)) {
+		dom.AddClass(a, &quot;external&quot;)
+		dom.InsertAfter(dom.NewText(&quot; (external)&quot;), a)
+	}
+
+	printHTML(body)
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<!-- raw HTML omitted -->
+<pre><code class="language-text">&lt;p&gt;See &lt;a href=&quot;https://go.dev&quot; class=&quot;external&quot;&gt;Go&lt;/a&gt; (external) and &lt;a href=&quot;/about&quot;&gt;about&lt;/a&gt;.&lt;/p&gt;
+</code></pre>
+<!-- raw HTML omitted -->
+<p>The Go link gains both a class and a label. The about link stays as
+it was. <code>InsertAfter</code> puts the label outside the anchor so it isn't
+part of the clickable text.</p>
+<p>Replace <code>href=&quot;/about&quot;</code> with <code>href=&quot;https://example.org/about&quot;</code> and
+run again. Now both links get labels. If this were the site at
+<code>example.org</code>, the second label would be wrong. For a site that uses
+absolute links internally, resolve each URL against the page URL and
+compare hosts before marking it.</p>
+<hr>
+<p><strong>Example 2 of 7</strong></p>
+<h2 id="reorder-a-list">Reorder a list</h2>
+<p>A ranked list has three entries. You want to promote the last one and
+keep the content it already has. Moving its node keeps its children
+attached and avoids leaving a duplicate at the old position.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save this as <code>main.go</code> and run
+<code>go run main.go</code>. The arguments to <code>MoveNode</code> are the destination
+parent, the node to move and the child it should precede.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">package main
+
+import (
+	&quot;fmt&quot;
+	&quot;log&quot;
+	&quot;strings&quot;
+
+	dom &quot;github.com/tedla-brandsema/godom&quot;
+	&quot;golang.org/x/net/html&quot;
+)
+
+// parse returns the body of an HTML document.
+func parse(s string) *html.Node {
+	doc, err := html.Parse(strings.NewReader(s))
+	if err != nil {
+		log.Fatal(err)
+	}
+	return dom.FindNode(doc, dom.ByTag(&quot;body&quot;))
+}
+
+func printHTML(n *html.Node) {
+	s, err := dom.InnerHTML(n)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(s)
+}
+
+func main() {
+	list := dom.FirstElement(parse(`&lt;ul&gt;&lt;li&gt;1&lt;/li&gt;&lt;li&gt;2&lt;/li&gt;&lt;li&gt;3&lt;/li&gt;&lt;/ul&gt;`))
+
+	// Move the last item to the front.
+	fmt.Println(dom.MoveNode(list, list.LastChild, list.FirstChild))
+	printHTML(list)
+
+	// Moving the list into one of its own items would create a cycle.
+	fmt.Println(dom.MoveNode(list.FirstChild, list, nil))
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<!-- raw HTML omitted -->
+<pre><code class="language-text">true
+&lt;li&gt;3&lt;/li&gt;&lt;li&gt;1&lt;/li&gt;&lt;li&gt;2&lt;/li&gt;
+false
+</code></pre>
+<!-- raw HTML omitted -->
+<p>The first move succeeds. The middle line is the list's inner HTML,
+with 3 first and each item present once. The last call tries to put
+the list inside its own first item. That would make the list its own
+ancestor, so godom returns <code>false</code> before detaching anything.</p>
+<p>Add <code>printHTML(list)</code> after that last call and run again. The same
+three items should print in the same order. If your source contains
+whitespace between tags, use <code>dom.FirstElement(list)</code> and
+<code>dom.LastElement(list)</code> to skip text nodes.</p>
+<hr>
+<p><strong>Example 3 of 7</strong></p>
+<h2 id="give-a-table-a-scrolling-container">Give a table a scrolling container</h2>
+<p>A wide table can make a whole page scroll sideways. If your stylesheet
+already gives <code>.scroll</code> an <code>overflow-x</code> value of <code>auto</code>, you need a
+container around the table to keep scrolling local to that part of
+the page.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save this as <code>main.go</code> and run
+<code>go run main.go</code>. The input uses an empty table so you can see exactly
+where the new parent goes.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">package main
+
+import (
+	&quot;fmt&quot;
+	&quot;log&quot;
+	&quot;strings&quot;
+
+	dom &quot;github.com/tedla-brandsema/godom&quot;
+	&quot;golang.org/x/net/html&quot;
+)
+
+// parse returns the body of an HTML document.
+func parse(s string) *html.Node {
+	doc, err := html.Parse(strings.NewReader(s))
+	if err != nil {
+		log.Fatal(err)
+	}
+	return dom.FindNode(doc, dom.ByTag(&quot;body&quot;))
+}
+
+func printHTML(n *html.Node) {
+	s, err := dom.InnerHTML(n)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(s)
+}
+
+func main() {
+	body := parse(`&lt;table&gt;&lt;/table&gt;`)
+	wrapper := dom.NewElement(&quot;div&quot;)
+	dom.SetAttr(wrapper, &quot;class&quot;, &quot;scroll&quot;)
+	if !dom.WrapNode(dom.FindNode(body, dom.ByTag(&quot;table&quot;)), wrapper) {
+		log.Fatal(&quot;could not wrap the table&quot;)
+	}
+	printHTML(body)
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<!-- raw HTML omitted -->
+<pre><code class="language-text">&lt;div class=&quot;scroll&quot;&gt;&lt;table&gt;&lt;/table&gt;&lt;/div&gt;
+</code></pre>
+<!-- raw HTML omitted -->
+<p><code>WrapNode</code> puts the new div in the table's old position, then moves
+the original table inside. The program supplies the markup. Applying
+the CSS is the browser's job.</p>
+<p>Replace <code>&lt;table&gt;&lt;/table&gt;</code> with <code>&lt;table&gt;&lt;caption&gt;Sales&lt;/caption&gt;&lt;/table&gt;</code>.
+Run again. The caption stays inside the table and the div still surrounds
+the table. See <a href="/projects/godom/reference.html#changing-nodes">wrapping and replacing nodes</a>
+for the conditions that can prevent a move.</p>
+<hr>
+<p><strong>Example 4 of 7</strong></p>
+<h2 id="count-only-the-outer-list-items">Count only the outer list items</h2>
+<p>A table of contents has two chapters and one subsection under the
+first chapter. Counting every <code>li</code> would report three chapters.
+A chapter has the outer list as its immediate parent, so start with
+that list's children.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save this as <code>main.go</code> and run
+<code>go run main.go</code>. The program prints the number of direct list items
+and the number at any depth.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">package main
+
+import (
+	&quot;fmt&quot;
+	&quot;log&quot;
+	&quot;strings&quot;
+
+	dom &quot;github.com/tedla-brandsema/godom&quot;
+	&quot;golang.org/x/net/html&quot;
+)
+
+// parse returns the body of an HTML document.
+func parse(s string) *html.Node {
+	doc, err := html.Parse(strings.NewReader(s))
+	if err != nil {
+		log.Fatal(err)
+	}
+	return dom.FindNode(doc, dom.ByTag(&quot;body&quot;))
+}
+
+func main() {
+	list := dom.FirstElement(parse(`&lt;ul&gt;&lt;li&gt;1&lt;ul&gt;&lt;li&gt;1.1&lt;/li&gt;&lt;/ul&gt;&lt;/li&gt;&lt;li&gt;2&lt;/li&gt;&lt;/ul&gt;`))
+	isItem := dom.ByTag(&quot;li&quot;)
+	count := 0
+	for _, child := range dom.ChildElements(list) {
+		if isItem(child) {
+			count++
+		}
+	}
+	fmt.Println(count, &quot;of&quot;, len(dom.FindNodes(list, isItem)))
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<!-- raw HTML omitted -->
+<pre><code class="language-text">2 of 3
+</code></pre>
+<!-- raw HTML omitted -->
+<p><code>ChildElements</code> stops after one level. <code>FindNodes</code> also visits the
+nested item. Replace <code>&lt;li&gt;1.1&lt;/li&gt;</code> with
+<code>&lt;li&gt;1.1&lt;/li&gt;&lt;li&gt;1.2&lt;/li&gt;</code> and run again. The result should be
+<code>2 of 4</code>. Only the second count grows.</p>
+<p>This program works on v0.2.1. The <a href="/projects/godom/reference.html#unreleased-on-main">development version</a>
+also lets you express the same condition with <code>:scope &gt; li</code>. In a checkout
+that includes <a href="https://github.com/tedla-brandsema/godom/blob/main/css/example_test.go">the scoped selector example</a>,
+run <code>go test -v ./css -run '^ExampleCompileScoped$'</code> from the repository
+root to check its <code>2 of 3</code> result.</p>
+<hr>
+<p><strong>Example 5 of 7</strong></p>
+<h2 id="exclude-external-links">Exclude external links</h2>
+<p>You want the names of internal menu entries for a site index.
+The author has already marked external entries with a class. A query
+for every unmarked link would pick up unrelated links elsewhere on
+the page.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save this as <code>main.go</code> and run
+<code>go run main.go</code>. The optional <code>css</code> package turns a selector into
+a matcher you can pass directly to <code>dom.FindNodes</code>.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">package main
+
+import (
+	&quot;fmt&quot;
+	&quot;log&quot;
+	&quot;strings&quot;
+
+	dom &quot;github.com/tedla-brandsema/godom&quot;
+	&quot;github.com/tedla-brandsema/godom/css&quot;
+	&quot;golang.org/x/net/html&quot;
+)
+
+func main() {
+	doc, err := html.Parse(strings.NewReader(
+		`&lt;nav&gt;&lt;a href=&quot;/&quot;&gt;Home&lt;/a&gt;&lt;a class=&quot;external&quot; href=&quot;https://go.dev&quot;&gt;Go&lt;/a&gt;&lt;/nav&gt;&lt;a href=&quot;/x&quot;&gt;Other&lt;/a&gt;`))
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, a := range dom.FindNodes(doc, css.MustCompile(&quot;nav &gt; a:not(.external)&quot;)) {
+		fmt.Println(dom.Text(a))
+	}
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<!-- raw HTML omitted -->
+<pre><code class="language-text">Home
+</code></pre>
+<!-- raw HTML omitted -->
+<p><code>nav &gt; a</code> limits the search to anchors directly under a menu.
+<code>:not(.external)</code> excludes the Go link. Other has no class, but it
+sits outside the menu.</p>
+<p>Change the selector to <code>a:not(.external)</code> and run again. You should
+now see Home and Other on separate lines. For a selector supplied
+by someone else, use <a href="/projects/godom/reference.html#css-selectors">Compile</a> so you
+can handle a syntax error.</p>
+<hr>
+<p><strong>Example 6 of 7</strong></p>
+<h2 id="add-a-badge-after-a-link">Add a badge after a link</h2>
+<p>You want to call attention to a new page without making the word
+“new” part of its link. Adding a child to the anchor would enlarge
+the clickable area. Insert the badge as the anchor's next sibling.</p>
+<p><a href="#prerequisites">Prepare a module</a>, save this as <code>main.go</code> and run
+<code>go run main.go</code>. This version uses only the <code>webdom</code> import from
+godom. Its methods follow familiar browser names.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">package main
+
+import (
+	&quot;errors&quot;
+	&quot;fmt&quot;
+	&quot;log&quot;
+	&quot;strings&quot;
+
+	&quot;github.com/tedla-brandsema/godom/webdom&quot;
+)
+
+func main() {
+	doc, err := webdom.Parse(strings.NewReader(`&lt;nav&gt;&lt;a href=&quot;/&quot;&gt;Home&lt;/a&gt;&lt;/nav&gt;`))
+	if err != nil {
+		log.Fatal(err)
+	}
+	link, err := doc.QuerySelector(&quot;nav &gt; a&quot;)
+	if err != nil {
+		log.Fatal(err) // invalid selector
+	}
+
+	if link == nil {
+		log.Fatal(&quot;missing menu link&quot;)
+	}
+
+	badge := doc.CreateElement(&quot;b&quot;)
+	err = errors.Join(
+		link.ClassList().Add(&quot;active&quot;),
+		badge.SetTextContent(&quot;new&quot;),
+		link.After(badge),
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	s, err := doc.Body().InnerHTML()
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(s)
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<!-- raw HTML omitted -->
+<pre><code class="language-text">&lt;nav&gt;&lt;a href=&quot;/&quot; class=&quot;active&quot;&gt;Home&lt;/a&gt;&lt;b&gt;new&lt;/b&gt;&lt;/nav&gt;
+</code></pre>
+<!-- raw HTML omitted -->
+<p>The anchor closes before the badge starts. The program checks for a
+selector error and then for a missing element. To see the difference,
+change <code>nav &gt; a</code> to <code>nav &gt; button</code> and run again. That's a valid query,
+but the menu has no button. The program stops with <code>missing menu link</code>.
+Restore <code>nav &gt; a</code> to add the badge again.</p>
+<hr>
+<p><strong>Example 7 of 7</strong></p>
+<h2 id="choose-a-direct-link">Choose a direct link</h2>
+<p>A menu contains a Home placeholder, a Docs link and a Help link inside
+a separate group. Only the main entry with a destination should get
+the active style and the new label <strong>Docs &amp; API</strong>. Using every link
+under the menu would also change Help.</p>
+<p><img src="/projects/godom/assets/selector.svg" alt="Home has no href. Docs is the only anchor with href directly under nav. Help is nested inside a span."></p>
+<p>Read <code>nav &gt; a[href]</code> from the right. The anchor must have an <code>href</code>
+attribute, and its immediate parent must be <code>nav</code>. An empty <code>href</code>
+still counts as present.</p>
+<p><a href="#prerequisites">Prepare a module</a>. Right-click <a href="https://raw.githubusercontent.com/tedla-brandsema/godom/d6c31de4f93127f513b1d9945161c55eab4c5051/examples/navigation/main.go">main.go</a>
+and choose <strong>Save Link As</strong>, or copy the program below. Save it as
+<code>main.go</code> beside <code>go.mod</code> and run <code>go run main.go</code>.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">package main
+
+import (
+	&quot;fmt&quot;
+	&quot;log&quot;
+	&quot;strings&quot;
+
+	dom &quot;github.com/tedla-brandsema/godom&quot;
+	&quot;github.com/tedla-brandsema/godom/css&quot;
+	&quot;github.com/tedla-brandsema/godom/webdom&quot;
+)
+
+const menu = `&lt;nav&gt;&lt;a&gt;Home&lt;/a&gt;&lt;a href=&quot;/docs&quot;&gt;Docs&lt;/a&gt;&lt;span&gt;&lt;a href=&quot;/help&quot;&gt;Help&lt;/a&gt;&lt;/span&gt;&lt;/nav&gt;`
+
+func main() {
+	doc, err := webdom.Parse(strings.NewReader(menu))
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	links := dom.FindNodes(doc.HTMLNode(), css.MustCompile(&quot;nav &gt; a[href]&quot;))
+	if len(links) != 1 {
+		log.Fatalf(&quot;expected one direct link, got %d&quot;, len(links))
+	}
+	link := webdom.AsElement(links[0])
+	if err := link.ClassList().Add(&quot;active&quot;); err != nil {
+		log.Fatal(err)
+	}
+	dom.SetText(links[0], &quot;Docs &amp; API&quot;)
+
+	result, err := doc.Body().InnerHTML()
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(result)
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<!-- raw HTML omitted -->
+<pre><code class="language-text">&lt;nav&gt;&lt;a&gt;Home&lt;/a&gt;&lt;a href=&quot;/docs&quot; class=&quot;active&quot;&gt;Docs &amp;amp; API&lt;/a&gt;&lt;span&gt;&lt;a href=&quot;/help&quot;&gt;Help&lt;/a&gt;&lt;/span&gt;&lt;/nav&gt;
+</code></pre>
+<!-- raw HTML omitted -->
+<p>The program uses <code>css</code> to choose the anchor, <code>webdom</code> to add a class
+and <code>dom</code> to set its text. Both edits reach the <a href="/projects/godom/architecture.html#one-tree-two-apis">same node</a>.
+Rendering turns the ampersand in the label into <code>&amp;amp;</code>.</p>
+<p>Change the selector to <code>nav a[href]</code> and run again. Docs and Help
+now qualify. The program stops with <code>expected one direct link, got 2</code>
+before making either edit. Try <code>nav &gt; a</code> instead. This time Home and
+Docs qualify. Restore <code>nav &gt; a[href]</code> to repeat the first result.</p>

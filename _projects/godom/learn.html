@@ -1,0 +1,205 @@
+---
+layout: code
+type: guide
+date: 2026-12-19
+author: "Tedla Brandsema"
+title: "Quickstart"
+intro: "Mark the current page in a navigation menu without changing a second link to the same page in the footer."
+project_nav: "nav-project.html"
+project_id: "godom"
+project_name: "godom"
+nav_label: "Quickstart"
+software_programming_language: "Go"
+software_code_repository: "https://github.com/tedla-brandsema/godom"
+software_package_url: "https://pkg.go.dev/github.com/tedla-brandsema/godom"
+---
+<h1 id="quickstart">Quickstart</h1>
+<p>Mark the current page in a navigation menu without changing a second
+link to the same page in the footer.</p>
+<h2 id="introduction">Introduction</h2>
+<p>Suppose your site generator puts the same navigation menu on every
+page. On the documentation page, you want a reader using a screen
+reader to know that <strong>Docs</strong> is the current item. The menu link needs
+the attribute <code>aria-current=&quot;page&quot;</code>. The footer has its own Docs link
+and should stay as it is.</p>
+<p>The two links have identical markup. Replacing every occurrence would
+mark both. Replacing the first would depend on the order in which the
+site generator lays out the page. What distinguishes them is where
+they appear in the HTML.</p>
+<p>The program below uses the root package, <code>dom</code>, to look for a link
+whose destination matches the current page and whose ancestors include
+a navigation menu. It checks that exactly one link qualifies before
+editing anything. It prints the result in your terminal. It doesn't
+change a file or contact a website.</p>
+<h3 id="prerequisites">Prerequisites</h3>
+<p>You'll need a plain-text editor, <a href="https://go.dev/doc/install">Go 1.26 or newer</a>
+and internet access for the initial download. It helps to recognize
+an HTML link and its <code>href</code> attribute. You can run the program on
+Windows, macOS or Linux without a browser, a web server or a copy of
+the godom repository.</p>
+<h4 id="prepare-a-working-folder">Prepare a working folder</h4>
+<ol>
+<li>
+<p>Create an empty folder called <code>godom-demo</code> in your file manager.
+For a cookbook recipe, use a fresh folder for that recipe instead.</p>
+</li>
+<li>
+<p>Open a terminal in the folder.</p>
+<ul>
+<li><strong>Windows</strong>. Open the folder in File Explorer. Click the address
+bar, type <code>powershell</code> and press Enter.</li>
+<li><strong>macOS</strong>. Press Command-Space, type <code>Terminal</code> and press Return.
+Type <code>cd</code> and a space, drag the folder from Finder into Terminal
+and press Return.</li>
+<li><strong>Linux</strong>. Right-click the background of the folder and choose
+<strong>Open in Terminal</strong>. If that option is missing, open Terminal,
+type <code>cd</code> and a space, drag the folder into Terminal and press Enter.</li>
+</ul>
+</li>
+<li>
+<p>Run these commands one line at a time.</p>
+</li>
+</ol>
+<pre><code class="language-sh">pwd
+ls
+go version
+</code></pre>
+<p>Check that <code>pwd</code> ends in your new folder's name and <code>ls</code> shows no files.
+If you see another project, open the new folder again before proceeding.
+If <code>go</code> is missing or the version is older than <code>go1.26</code>, <a href="https://go.dev/doc/install">install Go</a>,
+reopen the terminal in this folder and repeat the checks.</p>
+<h4 id="add-godom-to-your-program">Add godom to your program</h4>
+<p>Create a Go module to record your program's dependencies. Then download
+the published version of godom.</p>
+<pre><code class="language-sh">go mod init example.com/godom-demo
+go get github.com/tedla-brandsema/godom@v0.2.1
+ls
+</code></pre>
+<p>Check for <code>go.mod</code> and <code>go.sum</code>. Go also downloads <code>golang.org/x/net</code>,
+which provides the HTML parser. If the download fails, check your
+connection and repeat the <code>go get</code> command.</p>
+<p>If you came here from a <a href="/projects/godom/cookbook.html#find-an-example">cookbook recipe</a>,
+return to it now. Otherwise run the remaining commands from this folder.</p>
+<h2 id="choose-the-link">Choose the link</h2>
+<p><code>html.Parse</code> turns the markup into a tree of nodes. A node can represent
+an element, a piece of text or the document itself. A <strong>matcher</strong> is a
+Go function that answers a yes-or-no question about one node.</p>
+<p>For the documentation page, <code>dom.MatchAll</code> combines three questions.
+Every answer must be yes.</p>
+<table>
+<thead>
+<tr>
+<th>Candidate</th>
+<th>Is it an anchor?</th>
+<th>Is its destination <code>/docs</code>?</th>
+<th>Is it inside <code>nav</code>?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Home in the menu</td>
+<td>Yes</td>
+<td>No</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Docs in the menu</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Docs in the footer</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<p><code>FindNodes</code> gives you the matching nodes in the original document.
+Changing the attribute on the one match changes that document.</p>
+<h2 id="run-the-example">Run the example</h2>
+<p><strong>Step 1.</strong> Copy the complete program below into a plain-text editor
+and save it as <code>main.go</code> beside <code>go.mod</code>. The two lines of HTML in
+<code>page</code> are the entire input. Go imports the module root as <code>dom</code>. The
+<code>html</code> package supplies the parser.</p>
+<!-- raw HTML omitted -->
+<pre><code class="language-go">package main
+
+import (
+	&quot;fmt&quot;
+	&quot;log&quot;
+	&quot;strings&quot;
+
+	dom &quot;github.com/tedla-brandsema/godom&quot;
+	&quot;golang.org/x/net/html&quot;
+)
+
+const page = `&lt;nav&gt;&lt;a href=&quot;/&quot;&gt;Home&lt;/a&gt;&lt;a href=&quot;/docs&quot;&gt;Docs&lt;/a&gt;&lt;/nav&gt;
+&lt;footer&gt;&lt;a href=&quot;/docs&quot;&gt;Docs&lt;/a&gt;&lt;/footer&gt;`
+
+const current = &quot;/docs&quot;
+
+func main() {
+	doc, err := html.Parse(strings.NewReader(page))
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	links := dom.FindNodes(doc, dom.MatchAll(
+		dom.ByTag(&quot;a&quot;),
+		dom.ByAttrVal(&quot;href&quot;, current),
+		dom.Inside(dom.ByTag(&quot;nav&quot;)),
+	))
+	if len(links) != 1 {
+		log.Fatalf(&quot;expected one menu link for %q, got %d&quot;, current, len(links))
+	}
+	if !dom.SetAttr(links[0], &quot;aria-current&quot;, &quot;page&quot;) {
+		log.Fatal(&quot;could not mark the current page&quot;)
+	}
+
+	body := dom.FindNode(doc, dom.ByTag(&quot;body&quot;))
+	result, err := dom.InnerHTML(body)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(result)
+}
+</code></pre>
+<!-- raw HTML omitted -->
+<p><strong>Step 2.</strong> In your terminal, check the filename and run the program.</p>
+<pre><code class="language-sh">ls
+go run main.go
+</code></pre>
+<p>If Go can't find the file, check <code>pwd</code> and <code>ls</code>. Make sure <code>main.go</code>
+is in the same folder as <code>go.mod</code>. If the editor added <code>.txt</code>, rename
+<code>main.go.txt</code> to <code>main.go</code> and repeat the command.</p>
+<h2 id="check-the-result">Check the result</h2>
+<!-- raw HTML omitted -->
+<pre><code class="language-text">&lt;nav&gt;&lt;a href=&quot;/&quot;&gt;Home&lt;/a&gt;&lt;a href=&quot;/docs&quot; aria-current=&quot;page&quot;&gt;Docs&lt;/a&gt;&lt;/nav&gt;
+&lt;footer&gt;&lt;a href=&quot;/docs&quot;&gt;Docs&lt;/a&gt;&lt;/footer&gt;
+</code></pre>
+<!-- raw HTML omitted -->
+<p>Only the first line contains <code>aria-current=&quot;page&quot;</code>. The footer still
+has its original link. The parser supplied a document with a body, and
+<code>InnerHTML</code> printed the contents of that body. Use <a href="/projects/godom/reference.html#text-and-html">RenderNode</a>
+on the document if you need the surrounding markup too.</p>
+<h2 id="try-changing-the-rule">Try changing the rule</h2>
+<p>Which link should carry the attribute on the home page?</p>
+<ol>
+<li>Change only <code>const current = &quot;/docs&quot;</code> to <code>const current = &quot;/&quot;</code>.
+Save and run <code>go run main.go</code> again. The attribute moves to Home.
+Both Docs links keep their original markup.</li>
+<li>Try <code>const current = &quot;/docs/&quot;</code> with a trailing slash. Save and run
+again. Look for <code>expected one menu link for &quot;/docs/&quot;, got 0</code>.
+The program stops before printing any HTML. <code>ByAttrVal</code> compares
+the exact string in the attribute.</li>
+<li>Restore <code>const current = &quot;/docs&quot;</code>, save and rerun. You should get
+the original two lines again.</li>
+</ol>
+<p>Each run starts with a fresh copy of the input. If you reuse an
+already marked menu, remove the old marker before assigning a new one.</p>
+<p><a href="/projects/godom/cookbook.html#choose-a-direct-link">Try a CSS selector</a> to distinguish
+a menu item from a nested help link, or <a href="/projects/godom/architecture.html">follow the edit through the tree</a>.
+When you're finished, you can remove the demo folder. Go keeps its
+downloaded modules for reuse.</p>
