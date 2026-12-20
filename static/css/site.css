@@ -302,6 +302,16 @@ main figure img { display: block; margin-left: auto; margin-right: auto; }
 /* ---------- Side navigation ---------- */
 .side-nav { font-size: 0.95rem; }
 
+/* Project and writing side navs stay in view while the page scrolls,
+   like the article rail. */
+.page > nav.side-nav {
+    position: sticky;
+    top: var(--article-offset, 84px);
+    align-self: start;
+    max-height: calc(100vh - var(--article-offset, 84px) - 1rem);
+    overflow-y: auto;
+}
+
 .side-nav h2 {
     font-size: 0.72rem;
     font-family: var(--font-mono);
@@ -1050,6 +1060,7 @@ div.code-toolbar > .toolbar { top: 0.6rem; right: 0.8rem; display: flex; gap: 0.
         margin: 2rem auto;
     }
     .side-nav { margin-bottom: 1rem; }
+    .page > nav.side-nav { position: static; max-height: none; overflow: visible; }
     .top-nav-inner { gap: 0.75rem; flex-wrap: wrap; }
     .top-nav-links { gap: 1rem; }
     h1 { font-size: 2.2rem; }
