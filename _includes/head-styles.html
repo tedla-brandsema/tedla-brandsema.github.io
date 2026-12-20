@@ -5,6 +5,10 @@
         if (theme === "light" || theme === "dark") {
             document.documentElement.setAttribute("data-theme", theme);
         }
+        var fx = localStorage.getItem("fx");
+        if (fx === "on" || fx === "off") {
+            document.documentElement.setAttribute("data-fx", fx);
+        }
     } catch (_) {}
 })();
 </script>
